@@ -1,12 +1,8 @@
 """Sandbox adapter: a Windows AppContainer, for a Windows computer without Docker nor Podman.
 
-STATE, 28 December 2026: NOT USABLE YET. The sandbox itself works and holds (the image is built, python,
-node and `opencode --version` run inside, and the five probes of build() are refused). But `opencode run`
-stops inside it: OpenCode 1.19.6 asks Windows about the root of the drive (lstat 'C:\\'), which an
-AppContainer may not see. Showing the box as a drive of its own (drive(), below) is not enough: OpenCode
-goes back to the real path first. Also seen: the file commands of Windows PowerShell 5.1 fail inside (its
-list of drives cannot be built), while cmd, python and node work. What is left to try needs an
-administrator once: letting this AppContainer read the attributes of the root of the drive.
+STATE, 29 December 2026: NOT PROVEN YET. The sandbox holds, and python, node and `opencode --version` run
+in it; OpenCode has not done a task in it yet (it needs the step "path" below, which was not played), and
+the file commands of Windows PowerShell 5.1 fail in it (cmd works). Not named in the README.
 
 An AppContainer is what Windows gives the applications of its Store to run in: a program started in one
 reaches only what was opened to it by name. This adapter opens nothing but two folders.
@@ -33,9 +29,20 @@ The image is a folder, built once from what is installed on the computer (nothin
 
     python -m localbench.sandboxes.appcontainer
 
+One step asks for an administrator, once. OpenCode asks Windows about every folder above the one it works
+in, up to the root of the drive, and stops when one refuses to say that it exists. So the sandbox is
+given, on each of these folders (the root of the drive and ProgramData), the right to "read attributes": to see that the
+folder is there, not what it holds. In a PowerShell window opened as an administrator:
+
+    python -m localbench.sandboxes.appcontainer path          (and "path undo" takes it back)
+
+It writes on these folders only. The usual tool, icacls, would write again the rights of everything under
+them: on the root of a drive, the whole disk.
+
 Settings, from the [sandbox] table:
 
-    image      the folder of the image; empty: local-ai-bench\\image in the local application data
+    folder     where the image and the folders of the tasks are; empty: local-ai-bench in ProgramData
+               (two folders above it, so two folders to open with the command above)
     memory, processes   the limits
 """
 from __future__ import annotations
@@ -43,6 +50,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import re
 import shutil
 import socket
 import stat
@@ -57,7 +65,7 @@ from ..door import Answer, Door
 from ..ports import SettingsError
 from .reading import CUT, MOST_BYTES_OUT, MOST_PRINTED, watch
 
-DEFAULTS = {"image": "", "memory": "4g", "processes": 512}
+DEFAULTS = {"folder": "", "memory": "4g", "processes": 512}
 PROFILE = "local-ai-bench.sandbox"  # the name Windows knows this sandbox by
 INSIDE = Path(__file__).with_name("inside.py")
 DESCRIPTION = "image.json"  # in the image: what it was built from
@@ -108,9 +116,16 @@ if sys.platform == "win32":
     SHAPES = {
         "userenv": {"CreateAppContainerProfile": (ctypes.c_long, [wt.LPCWSTR, wt.LPCWSTR, wt.LPCWSTR, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(ctypes.c_void_p)]),
                     "DeriveAppContainerSidFromAppContainerName": (ctypes.c_long, [wt.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)]),
-                    "GetAppContainerFolderPath": (ctypes.c_long, [wt.LPCWSTR, ctypes.POINTER(wt.LPWSTR)]),
                     "DeleteAppContainerProfile": (ctypes.c_long, [wt.LPCWSTR])},
-        "advapi32": {"ConvertSidToStringSidW": (wt.BOOL, [ctypes.c_void_p, ctypes.POINTER(wt.LPWSTR)])},
+        "advapi32": {"ConvertSidToStringSidW": (wt.BOOL, [ctypes.c_void_p, ctypes.POINTER(wt.LPWSTR)]),
+                     "GetNamedSecurityInfoW": (wt.DWORD, [wt.LPCWSTR, ctypes.c_int, wt.DWORD, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                                                          ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]),
+                     "ConvertSecurityDescriptorToStringSecurityDescriptorW": (wt.BOOL, [ctypes.c_void_p, wt.DWORD, wt.DWORD,
+                                                                                        ctypes.POINTER(wt.LPWSTR), ctypes.c_void_p]),
+                     "ConvertStringSecurityDescriptorToSecurityDescriptorW": (wt.BOOL, [wt.LPCWSTR, wt.DWORD, ctypes.POINTER(ctypes.c_void_p),
+                                                                                        ctypes.c_void_p]),
+                     "SetSecurityDescriptorControl": (wt.BOOL, [ctypes.c_void_p, wt.WORD, wt.WORD]),
+                     "SetFileSecurityW": (wt.BOOL, [wt.LPCWSTR, wt.DWORD, ctypes.c_void_p])},
         "kernel32": {"InitializeProcThreadAttributeList": (wt.BOOL, [ctypes.c_void_p, wt.DWORD, wt.DWORD, ctypes.POINTER(ctypes.c_size_t)]),
                      "UpdateProcThreadAttribute": (wt.BOOL, [ctypes.c_void_p, wt.DWORD, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                                                              ctypes.c_void_p, ctypes.c_void_p]),
@@ -125,9 +140,7 @@ if sys.platform == "win32":
                      "ResumeThread": (wt.DWORD, [wt.HANDLE]),
                      "WaitForSingleObject": (wt.DWORD, [wt.HANDLE, wt.DWORD]),
                      "GetExitCodeProcess": (wt.BOOL, [wt.HANDLE, ctypes.POINTER(wt.DWORD)]),
-                     "CloseHandle": (wt.BOOL, [wt.HANDLE]),
-                     "GetLogicalDrives": (wt.DWORD, []),
-                     "DefineDosDeviceW": (wt.BOOL, [wt.DWORD, wt.LPCWSTR, wt.LPCWSTR])}}
+                     "CloseHandle": (wt.BOOL, [wt.HANDLE])}}
     WINDOWS: dict = {}
 
     def library(name: str):
@@ -144,36 +157,25 @@ KILL_WITH_THE_JOB, MEMORY_OF_THE_JOB, NUMBER_OF_PROCESSES = 0x2000, 0x200, 0x8
 EXTENDED_LIMITS_CLASS, UI_RESTRICTIONS_CLASS = 9, 4
 EVERY_UI_RESTRICTION = 0xFF  # no clipboard, no window of another program, no change of the display, no shutdown
 FOREVER, ENDED = 0xFFFFFFFF, 0
-REMOVE_THIS_ONE = 0x2 | 0x4  # DefineDosDevice: remove the definition, and only if it is the one given
+A_FILE, WHO_MAY_DO_WHAT, AS_WINDOWS_WRITES_IT = 1, 0x4, 1  # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, SDDL_REVISION_1
+KEEP_THE_INHERITANCE_MARK = 0x0100  # SE_DACL_AUTO_INHERIT_REQ: without it Windows drops the mark "AI" of the rights it is given
+SEE_IT_IS_THERE = "0x80"  # "read attributes": that a folder exists, when it was made; neither its names nor its content
 
 
 def failure(what: str) -> OSError:
     return OSError(f"{what}: {ctypes.FormatError(ctypes.get_last_error()).strip()}")
 
 
-def profile() -> tuple[ctypes.c_void_p, str, Path]:
-    """The AppContainer of the bench, created the first time: its identifier, the same as text, and its own folder."""
+def profile() -> tuple[ctypes.c_void_p, str]:
+    """The AppContainer of the bench, created the first time: its identifier, and the same as text."""
     userenv, sid = library("userenv"), ctypes.c_void_p()
     if userenv.CreateAppContainerProfile(PROFILE, PROFILE, "Where local-ai-bench lets a model work", None, 0, ctypes.byref(sid)):
         if userenv.DeriveAppContainerSidFromAppContainerName(PROFILE, ctypes.byref(sid)):  # it exists already
             raise SettingsError("Windows gave no AppContainer to the bench (Windows 10 or later is needed)")
-    text, folder = wt.LPWSTR(), wt.LPWSTR()
-    if not library("advapi32").ConvertSidToStringSidW(sid, ctypes.byref(text)) or userenv.GetAppContainerFolderPath(text.value, ctypes.byref(folder)):
-        raise SettingsError("Windows gave no folder to the AppContainer of the bench")
-    return sid, text.value, Path(folder.value)
-
-
-def drive(folder: Path) -> str:
-    """Shows a folder as a drive of its own ("Y:"), for this Windows session and without any administrator right.
-    A program of the sandbox may not look at the root of the real drive, and some need to (OpenCode stops there):
-    on this drive the root is the folder of the box."""
-    kernel = library("kernel32")
-    used = kernel.GetLogicalDrives()
-    for index in range(25, 2, -1):  # from Z: down to D:
-        letter = f"{chr(ord('A') + index)}:"
-        if not used >> index & 1 and kernel.DefineDosDeviceW(0, letter, str(folder)):
-            return letter
-    raise OSError("no drive letter is free for the sandbox")
+    text = wt.LPWSTR()
+    if not library("advapi32").ConvertSidToStringSidW(sid, ctypes.byref(text)):
+        raise SettingsError("Windows did not name the AppContainer of the bench")
+    return sid, text.value
 
 
 def job(memory: int = 0, processes: int = 0):
@@ -302,15 +304,14 @@ def writable(function, path, _):
 
 
 class Box:
-    """One sandbox, opened for one task: a folder of the AppContainer and the programs started in it."""
+    """One sandbox, opened for one task: a folder the AppContainer may write, and the programs started in it."""
 
     def __init__(self, sandbox: "AppContainer"):
         self.sandbox, self.doors, self.closed = sandbox, [], False
-        self.folder = sandbox.folder / "boxes" / uuid.uuid4().hex[:12]
-        for made in [self.folder / "work"] + [self.folder / "home" / part for part in HOME_FOLDERS.values()]:
+        self.folder = sandbox.boxes / uuid.uuid4().hex[:12]
+        self.work, self.home = self.folder / "work", self.folder / "home"
+        for made in [self.work] + [self.home / part for part in HOME_FOLDERS.values()]:
             made.mkdir(parents=True, exist_ok=True)
-        self.letter = drive(self.folder)
-        self.work, self.home = Path(f"{self.letter}/work"), Path(f"{self.letter}/home")  # as the programs of the sandbox see them
         self.group = job(sandbox.memory, sandbox.settings["processes"])
 
     def environment(self, more: dict | None = None) -> dict:
@@ -341,7 +342,7 @@ class Box:
 
     def files(self) -> dict[str, bytes]:
         self.stop()  # nothing must change a file, or turn a folder into a link, while the bench reads
-        return left_in(self.folder / "work")
+        return left_in(self.work)
 
     def run(self, command: list[str], seconds: int, environment: dict | None = None) -> tuple[int | None, str]:
         """Runs a command in the work folder. Returns its exit code (None when it was stopped: at the time
@@ -384,7 +385,6 @@ class Box:
             door.close()
             library("kernel32").CloseHandle(door.process.group)
         library("kernel32").CloseHandle(self.group)
-        library("kernel32").DefineDosDeviceW(REMOVE_THIS_ONE, self.letter, str(self.folder))
         removed(self.folder)
 
 
@@ -399,8 +399,8 @@ def removed(folder: Path) -> None:
             return
 
 
-def default_image() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "local-ai-bench" / "image"
+def default_folder() -> Path:
+    return Path(os.environ.get("ProgramData") or "C:/ProgramData") / "local-ai-bench"
 
 
 class AppContainer:
@@ -408,7 +408,8 @@ class AppContainer:
         if sys.platform != "win32":
             raise SettingsError("the 'appcontainer' sandbox is for Windows: elsewhere, use the 'docker' one (Docker or Podman)")
         self.settings = {**DEFAULTS, **settings}
-        self.image = Path(self.settings["image"]) if self.settings["image"] else default_image()
+        self.folder = Path(self.settings["folder"]) if self.settings["folder"] else default_folder()
+        self.image, self.boxes = self.folder / "image", self.folder / "boxes"
         try:
             self.built = json.loads((self.image / DESCRIPTION).read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -418,7 +419,7 @@ class AppContainer:
             self.memory = int(float(size.rstrip("kmg")) * UNITS.get(size[-1:], 1))
         except ValueError:
             raise SettingsError(f"'{self.settings['memory']}' is not a size of memory (\"4g\", \"512m\")") from None
-        self.sid, _, self.folder = profile()
+        self.sid, self.sid_text = profile()
 
     def describe(self) -> dict:
         return {"adapter": "appcontainer", "tool": "windows-appcontainer", "image": {name: str(self.built.get(name, "?")) for name in ("python", "node")},
@@ -434,7 +435,8 @@ def create(settings: dict) -> AppContainer:
 
 
 # ---------------------------------------------------------------------------------------------------
-# Building the image: python -m localbench.sandboxes.appcontainer [folder of the image]
+# Building the image: python -m localbench.sandboxes.appcontainer [folder of the sandbox]
+# The folders above:  python -m localbench.sandboxes.appcontainer path [undo] [folder of the sandbox]
 
 def opencode_program() -> Path | None:
     """OpenCode as npm installs it: a small command next to the real program."""
@@ -474,9 +476,99 @@ def probed(box: Box) -> dict[str, bool]:
     return refused
 
 
-def build(image: Path, say=print) -> int:
-    """Copies into `image` what a task needs, from what is installed here, lets the AppContainer read it and
+def unseen(box: Box) -> list[Path]:
+    """The folders above the sandbox that a program of the sandbox may not look at, the root of the drive first."""
+    above = [str(parent) for parent in reversed(box.sandbox.folder.parents)]
+    code = f"import os\nfor place in {above!r}:\n    try:\n        os.lstat(place)\n    except OSError:\n        print(place)"
+    refused = box.run(["python3", "-I", "-c", code], 30)[1].splitlines()
+    return [Path(place) for place in above if place in refused]
+
+
+def rights_of(folder: Path) -> str:
+    """Who may do what on a folder, as Windows writes it (SDDL): "D:PAI(A;OICI;FA;;;BA)(A;...)"."""
+    advapi, descriptor, written = library("advapi32"), ctypes.c_void_p(), wt.LPWSTR()
+    if advapi.GetNamedSecurityInfoW(str(folder), A_FILE, WHO_MAY_DO_WHAT, None, None, None, None, ctypes.byref(descriptor)) \
+            or not advapi.ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, AS_WINDOWS_WRITES_IT, WHO_MAY_DO_WHAT,
+                                                                               ctypes.byref(written), None):
+        raise failure(f"the rights of {folder} could not be read")
+    return written.value
+
+
+def write_rights(folder: Path, rights: str) -> None:
+    """Writes them on this folder and on nothing under it. (icacls, like every recent tool, writes again the rights
+    of the whole tree under the folder: not something to do to the root of a drive.)"""
+    advapi, descriptor = library("advapi32"), ctypes.c_void_p()
+    if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(rights, AS_WINDOWS_WRITES_IT, ctypes.byref(descriptor), None) \
+            or not advapi.SetSecurityDescriptorControl(descriptor, KEEP_THE_INHERITANCE_MARK, KEEP_THE_INHERITANCE_MARK) \
+            or not advapi.SetFileSecurityW(str(folder), WHO_MAY_DO_WHAT, descriptor):
+        raise failure(f"the rights of {folder} could not be written")
+
+
+def changed(rights: str, sid: str, given: bool) -> str | None:
+    """The same rights with (or without) the entry that lets `sid` see the folder is there. None: they are written in
+    a way this does not read, and are better left alone."""
+    entries = re.findall(r"\([^()]*\)", rights)
+    head = rights[:rights.index("(")] if entries else rights
+    if not entries or head + "".join(entries) != rights or not head.startswith("D:"):
+        return None
+    kept = [entry for entry in entries if not entry.endswith(f";{sid})")]
+    if given:  # after what was written for this folder, before what it inherits: the order Windows expects
+        own = [entry for entry in kept if "ID" not in entry.split(";")[1]]
+        kept = own + [f"(A;;{SEE_IT_IS_THERE};;;{sid})"] + kept[len(own):]
+    return head + "".join(kept)
+
+
+def path(folder: Path, undo: bool = False, say=print) -> int:
+    """Lets the sandbox see that the folders above it exist (or takes that back). Asks for an administrator when
+    one of them is not a folder of the person, which is the usual case. Returns 0 when OpenCode can work."""
+    if sys.platform != "win32":
+        say("This is for the Windows sandbox.")
+        return 2
+    sandbox = AppContainer({"folder": str(folder)})
+    box = sandbox.open()
+    try:
+        above = list(reversed(sandbox.folder.parents))
+        for place in above if undo else unseen(box):
+            before = rights_of(place)
+            after = changed(before, sandbox.sid_text, not undo)
+            if after is None:
+                say(f"{place}: its rights are written in a way I do not read. Left as it was.")
+                continue
+            if after == before:
+                continue
+            try:
+                write_rights(place, after)
+            except OSError as error:
+                say(f"{place}: {error}")
+                say("Open PowerShell as an administrator (right click, \"Run as administrator\") and give the same command.")
+                return 1
+            written = rights_of(place)
+            if len(re.findall(r"\(", written)) != len(re.findall(r"\(", after)) or written[:written.index("(")] != after[:after.index("(")]:
+                write_rights(place, before)  # not what was meant: the folder gets back what it had
+                say(f"{place}: Windows did not keep what was written. Put back as it was.")
+                return 1
+            say(f"{place}: the sandbox may {'no longer ' if undo else ''}see that this folder exists. Nothing under it was touched.")
+        still = unseen(box)
+    finally:
+        box.close()
+    if undo:
+        return 0
+    for place in still:
+        say(f"{place}: the sandbox still cannot see it.")
+    say("OpenCode cannot work in the sandbox yet." if still else "The sandbox sees every folder above it: OpenCode can work.")
+    return 1 if still else 0
+
+
+def allowed(*words: str) -> bool:
+    """Changes who may do what on a folder of the sandbox, with the tool of Windows for that (icacls)."""
+    return subprocess.run([str(Path(os.environ.get("SystemRoot", "C:\\Windows")) / "System32" / "icacls.exe"), *words, "/Q"],
+                          capture_output=True).returncode == 0
+
+
+def build(folder: Path, say=print) -> int:
+    """Copies into the image what a task needs, from what is installed here, lets the AppContainer read it and
     tries the result. Returns 0 when the sandbox works and refuses what it must."""
+    image, boxes = folder / "image", folder / "boxes"
     if sys.platform != "win32":
         say("This sandbox is for Windows. Elsewhere, build the container: see the README.")
         return 2
@@ -485,8 +577,8 @@ def build(image: Path, say=print) -> int:
     if missing:
         say(f"Not found on this computer: {', '.join(missing)}. Install Node.js, then OpenCode with: npm install --global opencode-ai@1.19.6")
         return 2
-    removed(image)
-    image.mkdir(parents=True)
+    removed(image), removed(boxes)  # the boxes: what an interrupted run left
+    image.mkdir(parents=True), boxes.mkdir()
     for name, source in sources.items():
         if source and source.is_file():
             say(f"copying {name} ({source.stat().st_size // 2 ** 20} MB)")
@@ -500,36 +592,46 @@ def build(image: Path, say=print) -> int:
         if file.is_file() and file.suffix.lower() in (".exe", ".dll"):
             shutil.copy2(file, image / "python" / file.name)
     shutil.copy2(image / "python" / "python.exe", image / "python" / "python3.exe")  # the name the model will often type
-    for folder in ("DLLs", "Lib"):
-        if (python / folder).is_dir():
-            shutil.copytree(python / folder, image / "python" / folder, ignore=NOT_IN_THE_IMAGE)
-    _, sid, own = profile()
-    removed(own / "boxes")  # what an interrupted run left
-    granted = subprocess.run([str(Path(os.environ.get("SystemRoot", "C:\\Windows")) / "System32" / "icacls.exe"), str(image),
-                              "/grant", f"*{sid}:(OI)(CI)RX", "/Q"], capture_output=True)
-    if granted.returncode:
-        say("Windows refused to let the sandbox read the image (icacls).")
+    for part in ("DLLs", "Lib"):
+        if (python / part).is_dir():
+            shutil.copytree(python / part, image / "python" / part, ignore=NOT_IN_THE_IMAGE)
+    _, sid = profile()
+    # The sandbox may see that its folder exists, read and run the image, and write in the boxes (which are marked
+    # "low integrity", the level its programs run at: Windows refuses them any folder marked higher).
+    if not (allowed(str(folder), "/grant", f"*{sid}:(RX)") and allowed(str(image), "/grant", f"*{sid}:(OI)(CI)RX")
+            and allowed(str(boxes), "/grant", f"*{sid}:(OI)(CI)M") and allowed(str(boxes), "/setintegritylevel", "(OI)(CI)L")):
+        say("Windows refused to open the folders of the sandbox to it (icacls).")
         return 1
     versions = {"python": sys.version.split()[0]}
     (image / DESCRIPTION).write_text(json.dumps(versions), encoding="utf-8")
-    box = AppContainer({"image": str(image)}).open()
+    box = AppContainer({"folder": str(folder)}).open()
     try:
-        for name, command in (("python", ["python3", "-I", "-c", "import json, sqlite3, zipfile; print('ok')"]), ("node", ["node", "--version"]),
-                              ("opencode", ["opencode", "--version"])):
+        box.put({"written-by-the-bench.txt": b"x"})
+        for name, command in (("python", ["python3", "-I", "-c", "import json, sqlite3, zipfile, os; os.rename('written-by-the-bench.txt', 'renamed.txt'); print('ok')"]),
+                              ("node", ["node", "--version"]), ("opencode", ["opencode", "--version"])):
             code, printed = box.run(command, 120)
             versions[name] = versions.get(name) if name == "python" else " ".join(printed.split())[:40]
             say(f"{name} in the sandbox: {'works, ' + str(versions[name]) if code == 0 else 'DOES NOT WORK: ' + ' '.join(printed.split())[:200]}")
             if code != 0:
                 return 1
-        refused = probed(box)
+        refused, hidden = probed(box), unseen(box)
     finally:
         box.close()
     for name, held in refused.items():
         say(f"the sandbox cannot {name}: {'right' if held else 'WRONG, it could'}")
     (image / DESCRIPTION).write_text(json.dumps(versions), encoding="utf-8")
-    say(f"The image is in {image}" if all(refused.values()) else "The sandbox does not hold: do not use it, and tell me (an issue on the repository).")
-    return 0 if all(refused.values()) else 1
+    if not all(refused.values()):
+        say("The sandbox does not hold: do not use it, and tell me (an issue on the repository).")
+        return 1
+    say(f"The sandbox is in {folder}")
+    if hidden:
+        say(f"One step is left, once, as an administrator: the sandbox cannot see that {' and '.join(map(str, hidden))} exist, and OpenCode stops there.")
+        say("In a PowerShell window opened as an administrator, from this folder:  python -m localbench.sandboxes.appcontainer path")
+    return 1 if hidden else 0
 
 
 if __name__ == "__main__":
-    sys.exit(build(Path(sys.argv[1]) if len(sys.argv) > 1 else default_image()))
+    words = sys.argv[1:]
+    where = [word for word in words if word not in ("path", "undo")]
+    place = Path(where[0]) if where else default_folder()
+    sys.exit(path(place, undo="undo" in words) if "path" in words else build(place))

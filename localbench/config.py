@@ -15,6 +15,7 @@ DEFAULTS = {
     "output": "my-results",
     "note": "",
     "gpu": "",  # empty: detected
+    "awake": True,  # the computer and its screen are kept awake while a trial runs (localbench/awake.py)
     "candidate": {
         "adapter": "openai",
         "url": "http://127.0.0.1:8080",

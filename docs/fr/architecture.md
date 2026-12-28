@@ -37,6 +37,7 @@ localbench/
   checks.py                  vérifications par programme : montant, date, heure, texte…
   timing.py                  une question chronométrée, la même pour tous les adaptateurs
   machine.py                 ce qui est lu sur l'ordinateur, par système
+  awake.py                   l'ordinateur tenu éveillé pendant une épreuve, une façon par système
   config.py                  valeurs par défaut, puis bench.toml, puis la ligne de commande
   results.py                 le fichier de résultat, la même enveloppe pour toutes les épreuves
   report.py                  la page à publier

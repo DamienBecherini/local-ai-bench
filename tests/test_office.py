@@ -288,6 +288,13 @@ class TheTrial(ServerTest):
         self.assertIn("Sandbox: adapter fake, network none.", out)
         self.assertIn("  not done: web-page (index.html exists (2/2))", out)
 
+    def test_the_report_says_when_the_reference_run_asked_for_another_thinking_level(self):
+        _, _, _, folder = self.office(careful, "--only", "find-fact")
+        self.assertNotIn("in the reference run", self.bench_report(folder)[1])  # same level as the reference run: nothing to say
+        _, _, _, folder = self.office(careful, "--only", "find-fact", "--thinking", "medium")
+        self.assertIn("Thinking asked: medium here, low in the reference run. The two columns do not compare as they are.",
+                      self.bench_report(folder)[1])
+
     def bench_report(self, folder):
         import contextlib
         import io

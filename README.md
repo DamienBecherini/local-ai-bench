@@ -342,9 +342,12 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   answer from the internet by address or by name, no writing outside the work folders. Keep your
   container tool up to date.
 - What else runs on the computer changes the result: say it with `--note`.
-- A computer that goes to sleep during a trial freezes it, and a laptop left alone does so with its
-  screen: the bench does not keep it awake for you. On mine, eleven minutes went by that way between
-  two tasks.
+- A computer that goes to sleep during a trial freezes it: on my laptop, left alone, eleven minutes
+  went by that way between two tasks. The bench therefore asks the system to stay awake, screen
+  included, until the trial ends, and tells you when it could not (`awake = false` in `bench.toml` if
+  you do not want it). I tried it on Windows 11 only. The ways of macOS (`caffeinate`) and of Linux
+  (`systemd-inhibit`) are written and not tried on a real computer; under WSL the bench cannot ask
+  Windows. Closing the lid of a laptop still puts it to sleep.
 - "On this computer" in a result means that the address is a local one (`127.0.0.1`, `localhost`). A
   tunnel, or a local program that passes the questions on to a model in the cloud, is not seen: say it
   with `--note`.

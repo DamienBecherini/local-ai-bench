@@ -35,6 +35,7 @@ localbench/
   checks.py                  checks by program: amount, date, time, text...
   timing.py                  one timed question, the same for every adapter
   machine.py                 what is read on the computer, per system
+  awake.py                   the computer kept awake during a trial, one way per system
   config.py                  defaults, then bench.toml, then the command line
   results.py                 the result file, the same envelope for every trial
   report.py                  the page to publish

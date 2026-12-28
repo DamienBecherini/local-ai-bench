@@ -28,6 +28,8 @@
  "model": "Modèle : {model}",
  "engine": "Moteur : {engine}",
  "remote": "pas sur cet ordinateur",
+ "awake": "L'ordinateur et son écran sont tenus éveillés jusqu'à la fin de l'épreuve.",
+ "not_awake": "Le banc n'a pas pu tenir cet ordinateur éveillé : s'il se met en veille pendant l'épreuve, les durées seront fausses. Tenez-le éveillé vous-même.",
  "note": "Note : {note}",
 
  "calibrating": "Mise en route et étalonnage...",
@@ -101,6 +103,7 @@
  "other_machine": "**Cette épreuve a tourné sur un autre ordinateur ou un autre modèle que celui du haut : {gpu}, {model}.**",
  "judge_none": "Tout est vérifié par programme ici ; aucun modèle juge.",
  "reference": "Colonnes marquées (réf.) : {gpu}, {model}, {date}.",
+ "reference_thinking": "Réflexion demandée : {mine} ici, {theirs} dans la mesure de référence. Les deux colonnes ne se comparent pas telles quelles.",
  "no_results": "Aucun fichier de résultat dans {folder}. Lancez d'abord une épreuve : python bench.py speed",
  "report_saved": "Rapport : {path}",
  "how_to_share": "Pour le publier : collez ce fichier dans une nouvelle « issue » sur {url}, ou ajoutez vos fichiers .json à results/community/ dans une « pull request ». Relisez-le d'abord : il contient des noms de matériel et des chiffres, ni nom d'utilisateur ni chemin."

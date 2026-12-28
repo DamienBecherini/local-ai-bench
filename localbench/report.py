@@ -95,6 +95,9 @@ def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> li
         if reference:
             out += ["", words["reference"].format(gpu=results.cards(reference["machine"], words) or unknown,
                                                   model=reference["candidate"]["model"], date=reference["bench"]["date"])]
+            mine, theirs = doc["settings"].get("thinking"), reference["settings"].get("thinking")
+            if mine != theirs:  # the same model at another level is another candidate
+                out.append(words["reference_thinking"].format(mine=setting(mine), theirs=setting(theirs)))
     return out
 
 

@@ -368,9 +368,13 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   interface réseau en dehors de la locale, aucune réponse d'Internet par adresse ni par nom, aucune
   écriture hors des dossiers de travail. Gardez votre outil de conteneurs à jour.
 - Ce qui tourne à côté sur l'ordinateur change le résultat : dites-le avec `--note`.
-- Un ordinateur qui se met en veille pendant une épreuve la fige, et un portable laissé seul le fait
-  avec son écran : le banc ne le tient pas éveillé à votre place. Sur le mien, onze minutes sont
-  passées ainsi entre deux tâches.
+- Un ordinateur qui se met en veille pendant une épreuve la fige : sur mon portable, laissé seul,
+  onze minutes sont passées ainsi entre deux tâches. Le banc demande donc au système de rester
+  éveillé, écran compris, jusqu'à la fin de l'épreuve, et vous dit quand il n'a pas pu
+  (`awake = false` dans `bench.toml` si vous n'en voulez pas). Je ne l'ai essayé que sous Windows 11.
+  Les façons de faire de macOS (`caffeinate`) et de Linux (`systemd-inhibit`) sont écrites, pas
+  essayées sur un vrai ordinateur ; sous WSL, le banc ne peut pas le demander à Windows. Rabattre
+  l'écran d'un portable le met toujours en veille.
 - « Sur cet ordinateur », dans un résultat, veut dire que l'adresse est locale (`127.0.0.1`,
   `localhost`). Un tunnel, ou un programme local qui transmet les questions à un modèle dans le nuage,
   n'est pas vu : dites-le avec `--note`.

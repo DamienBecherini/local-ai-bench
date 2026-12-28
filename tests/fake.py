@@ -2,13 +2,15 @@
 import contextlib
 import io
 import json
+import platform
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from localbench import cli
+from localbench import awake, cli
 
 
 class FakeServer(BaseHTTPRequestHandler):
@@ -100,6 +102,10 @@ class ServerTest(unittest.TestCase):
         FakeServer.answers, FakeServer.seen, FakeServer.listed, FakeServer.model = {}, [], [], "fake-model"
         FakeServer.redirects_to = FakeServer.counts_at_most = FakeServer.error_in_answer = None
         FakeServer.thinks = ""
+        # No test asks the real system to stay awake, but those of tests/test_awake.py that say so.
+        quiet = unittest.mock.patch.dict(awake.WAYS, {platform.system(): lambda: lambda: None})
+        quiet.start()
+        self.addCleanup(quiet.stop)
 
     def bench(self, trial, *arguments, folder=None):
         """Runs `python bench.py <trial>` against the fake server. Returns (exit code, output, errors, result folder)."""

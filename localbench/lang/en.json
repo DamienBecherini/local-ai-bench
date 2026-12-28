@@ -28,6 +28,8 @@
  "model": "Model: {model}",
  "engine": "Engine: {engine}",
  "remote": "not on this computer",
+ "awake": "The computer and its screen are kept awake until the trial ends.",
+ "not_awake": "The bench could not keep this computer awake: if it goes to sleep during the trial, the times will be wrong. Keep it awake yourself.",
  "note": "Note: {note}",
 
  "calibrating": "Warm-up and calibration...",
@@ -101,6 +103,7 @@
  "other_machine": "**This trial ran on another computer or model than the one above: {gpu}, {model}.**",
  "judge_none": "Everything here is checked by program; no judge model.",
  "reference": "Columns marked (ref.): {gpu}, {model}, {date}.",
+ "reference_thinking": "Thinking asked: {mine} here, {theirs} in the reference run. The two columns do not compare as they are.",
  "no_results": "No result file in {folder}. Run a trial first: python bench.py speed",
  "report_saved": "Report: {path}",
  "how_to_share": "To publish it: paste this file in a new issue at {url}, or add your .json files to results/community/ in a pull request. Read it first: it holds hardware names and numbers, no user name and no path."

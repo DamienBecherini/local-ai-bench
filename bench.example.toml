@@ -6,6 +6,7 @@ language = ""            # "en" or "fr"; empty: the language of your system
 output = "my-results"    # folder of the result files
 note = ""                # a short remark added to every result: "browser open", "second screen plugged in"...
 gpu = ""                 # name of your graphics card, when the bench does not find it: "Radeon RX 7900 XT 20 GB"
+awake = true             # keep the computer and its screen awake while a trial runs; false: the bench asks nothing
 
 # The candidate: the model that takes the bench.
 [candidate]

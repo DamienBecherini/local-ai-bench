@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
 import json
 import sys
 import tomllib
 from pathlib import Path
 
-from . import config, machine, report, results, trials, words as wording
+from . import awake, config, machine, report, results, trials, words as wording
 from .ports import Refused, SettingsError
 
 TRIALS = trials.names()
@@ -73,7 +74,10 @@ def run_trial(name: str, trial, settings: dict, words: dict) -> int:
         return 2
     print(words["server"].format(url=place["url"].rstrip("/").removesuffix("/v1"), model=results.public_model(model)), flush=True)
     computer = machine.describe(settings["gpu"] or None)  # read before the trial: what was free at the start
-    outcome = trial.run(candidate, settings[name], words, lambda text: print(text, flush=True), **others)
+    with awake.kept() if settings["awake"] else contextlib.nullcontext(None) as kept:
+        if kept is not None:  # None: the person asked the bench not to try
+            print(words["awake" if kept else "not_awake"], file=sys.stdout if kept else sys.stderr, flush=True)
+        outcome = trial.run(candidate, settings[name], words, lambda text: print(text, flush=True), **others)
     if outcome["problem"]:
         print(outcome["problem"], file=sys.stderr)
     if not outcome["results"]:

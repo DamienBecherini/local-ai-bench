@@ -35,15 +35,23 @@ class FakeBox:
 
 
 def no_agent_installed(box, command):
-    """What a sandbox answers by default: node runs the calculation as it is written, nothing else exists."""
+    """What a sandbox answers by default: node runs the calculation as it is written, the browser (when the
+    sandbox has one) plays the scenario of a check on the page as it is written, nothing else exists."""
     if command[0] == "node":
         return 0, RIGHT_TOTALS if box.work.get("calcul.js") == FIXED else "[220,240,null]"
+    if command[:2] == ["python3", ".check/drive_browser.py"]:
+        if not box.sandbox.browser:
+            return (1, "") if command[2] == "--version" else (0, json.dumps({"browser": None, "results": {}}))
+        if command[2] == "--version":
+            return 0, box.sandbox.browser + "\n"
+        steps = [step["name"] for step in json.loads(box.work[command[2]])["steps"] if "name" in step]
+        return 0, json.dumps({"browser": "fake", "results": {name: box.work.get("app.js") == FIXED for name in steps}})
     return 127, "not found"
 
 
 class FakeSandbox:
-    def __init__(self, runs=no_agent_installed):
-        self.boxes, self.commands, self.runs = [], [], runs
+    def __init__(self, runs=no_agent_installed, browser="Chromium 1.0"):
+        self.boxes, self.commands, self.runs, self.browser = [], [], runs, browser
 
     def describe(self):
         return {"adapter": "fake", "network": "none"}
@@ -180,6 +188,7 @@ RIGHT = {
                                      [(f"{index:02}", decision, "règle") for index, decision in enumerate(fr_1.DECISIONS, 1)]),
     "manual-differences": a_table("ecarts.csv", "machine;sujet;valeur_chapitre;valeur_annexe",
                                   [(machine, subject, chapter, appendix) for (machine, subject), (chapter, appendix) in fr_1.DIFFERENCES.items()]),
+    "web-application": lambda files: ({**files, "app.js": FIXED, "index.html": b"<html>...</html>", "style.css": b".bas { color: red }"}, "Application complétée."),
     "sort-files": sort_files, "rename-invoices": rename_invoices, "expenses-table": expenses_table,
     "find-fact": lambda files: (files, "Le contrat se termine le 31 mars 2027 ; vous pouvez le résilier jusqu'au 31 décembre 2026."),
     "meeting-minutes": meeting_minutes, "unpaid-invoices": unpaid_invoices, "change-address": change_address, "mail-merge": mail_merge,

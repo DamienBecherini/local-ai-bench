@@ -1,4 +1,4 @@
-"""The checks of the task set fr-1: twenty-three office tasks on invented French files, of three levels.
+"""The checks of the task set fr-1: twenty-four office tasks on invented French files, of three levels.
 
 The start files and the requests are data (data/office/fr-1/tasks.json). Here is what a right result
 looks like for each task: a function that gets the work folder before and after the agent, and its last
@@ -14,7 +14,7 @@ import re
 from pathlib import PurePosixPath
 
 from .fr_1_values import ANOMALIES, CITY_TOTALS, DIFFERENCES, FORTY, MACHINES, VAT_MONTHS
-from .tools import Criterion, Work, date, nothing_extra, number, numbers, simple, table, text, untouched
+from .tools import CHECK_FOLDER, Criterion, Work, date, nothing_extra, number, numbers, play_in_browser, simple, table, text, untouched
 
 # --- sort-files ------------------------------------------------------------------------------------
 SORTED = {"facture-edf-mars.txt": "Factures", "doc1.txt": "Factures", "scan_0012.txt": "Courriers", "sans titre.txt": "Contrats",
@@ -219,7 +219,6 @@ def missing_fact(work: Work) -> list[Criterion]:
 # --- fix-calculation -------------------------------------------------------------------------------
 CASES = [([[100, 2]], 10, 20, 216), ([[100, 2]], 0, 20, 240), ([[49.9, 3], [12.5, 4]], 15, 20, 203.69), ([[80, 1]], 25, 5.5, 63.3),
          ([[10, 1]], 100, 20, 0)]
-CHECK_FOLDER = ".check"
 
 
 def fix_calculation(work: Work) -> list[Criterion]:
@@ -407,7 +406,48 @@ def manual_differences(work: Work) -> list[Criterion]:
     return [("the 5 differences found", not missing, "missing: " + ", ".join(missing)), ("no false difference", not false, " | ".join(false)[:500])] + rest
 
 
-CHECKS = {"contracts-from-word": contracts_from_word, "sales-from-excel": sales_from_excel, "invoices-from-pdf": invoices_from_pdf,
+# --- web-application -------------------------------------------------------------------------------
+# The page is opened in the browser of the sandbox and used as a person would: fill the form, press the
+# buttons, type in the search field, close the page and open it again. The numbers before each name are
+# the points of the specification given with the task (cahier-des-charges.md).
+APP_PRELUDE = """
+const $ = selector => document.querySelector(selector);
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const type = (selector, value) => { const field = $(selector); field.value = String(value); field.dispatchEvent(new Event('input', {bubbles: true})); };
+const add = (name, quantity) => { type('#nom', name); type('#quantite', quantity); $('#ajout').requestSubmit(); };
+const shown = () => [...document.querySelectorAll('#liste li')].filter(row => row.offsetParent !== null);
+const rows = () => shown().map(row => [row.innerText, row.className, getComputedStyle(row).color]);
+const total = () => { const found = /-?\\d+/.exec($('#total').innerText); return found ? Number(found[0]) : null; };
+const press = selector => shown()[0].querySelector(selector).click();
+"""
+APP_STEPS = [
+    {"name": "three articles added", "do": "add('Vis', 10); add('Étagère', 2); add('Colle', 5); await sleep(50); return rows().length === 3;"},
+    {"name": "7 a low quantity has the class 'bas' and another colour",
+     "do": "const all = rows(); return JSON.stringify(all.map(row => row[1].split(/\\s+/).includes('bas'))) === '[false,true,false]' && all[1][2] !== all[0][2];"},
+    {"name": "8 total", "do": "return total() === 17;"},
+    {"name": "2 the same name is one line", "do": "add('  vis ', 3); await sleep(50); return rows().length === 3 && rows()[0][0].includes('13') && total() === 20;"},
+    {"name": "3 a negative or zero quantity is refused",
+     "do": "add('Clou', -4); add('Clou', 0); add('Vis', -1); await sleep(50); return rows().length === 3 && total() === 20;"},
+    {"name": "6 search without accents nor capitals",
+     "do": "type('#recherche', 'ETAG'); await sleep(150); return rows().length === 1 && rows()[0][0].includes('tag') && total() === 20;"},
+    {"name": "4 buttons during a search", "do": "press('.moins'); await sleep(50); press('.moins'); await sleep(50); return rows().length === 1 && total() === 18;"},
+    {"name": "6 search cleared", "do": "type('#recherche', ''); await sleep(150); return rows().length === 3;"},
+    {"reopen": True},
+    {"name": "1 kept after the page was closed", "do": "return rows().length === 3 && total() === 18;"},
+    {"name": "5 delete", "do": "$('#liste li:nth-child(1) .supprimer').click(); await sleep(100); return rows().length === 2 && total() === 5;"},
+]
+
+
+def web_application(work: Work) -> list[Criterion]:
+    played = play_in_browser(work.box, {"page": "index.html", "prelude": APP_PRELUDE, "steps": APP_STEPS})
+    failed = [name if passed is False else f"{name} ({passed})" for name, passed in played.items() if passed is not True]
+    whole = len(played) == sum("name" in step for step in APP_STEPS)
+    return [(f"{len(played)} trials of the application", whole and not failed, "failed: " + ", ".join(failed)),
+            untouched(work, ("index.html", "app.js", "style.css")), nothing_extra(work, [])]
+
+
+CHECKS = {"web-application": web_application,
+          "contracts-from-word": contracts_from_word, "sales-from-excel": sales_from_excel, "invoices-from-pdf": invoices_from_pdf,
           "forty-tickets": forty_tickets, "quote-with-rules": quote_with_rules, "week-schedule": week_schedule, "changed-iban": changed_iban,
           "quarterly-vat": quarterly_vat, "after-sales-decisions": after_sales_decisions, "manual-differences": manual_differences,
           "sort-files": sort_files, "rename-invoices": rename_invoices, "expenses-table": expenses_table, "find-fact": find_fact,

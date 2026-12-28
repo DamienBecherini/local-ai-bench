@@ -60,6 +60,7 @@
  "office_line": "{done} tâches de bureau réussies sur {given} ({tasks} tâches différentes), médiane {time} par tâche | outil d'agent : {agent}, bac à sable : {sandbox}",
  "office_missed": "  ratée : {name} ({criteria})",
  "office_failed": "Erreur, arrêt ici ({error})",
+ "office_skipped": "{name} : sautée, ce bac à sable n'a pas : {needs} (voir le README pour le construire avec)",
  "col_task": "Tâche",
  "col_done": "Réussie",
  "col_time": "Temps médian",

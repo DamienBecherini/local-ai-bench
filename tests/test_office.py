@@ -39,8 +39,8 @@ def checked(task, after, reply, sandbox=None):
 
 class TheTasks(unittest.TestCase):
     def test_the_set_is_whole(self):
-        self.assertEqual((SET["id"], SET["language"], len(TASKS)), ("fr-1", "fr", 23))
-        self.assertEqual([sum(task.level == level for task in TASKS) for level in ("simple", "hard", "complex")], [13, 7, 3])
+        self.assertEqual((SET["id"], SET["language"], len(TASKS)), ("fr-1", "fr", 24))
+        self.assertEqual([sum(task.level == level for task in TASKS) for level in ("simple", "hard", "complex")], [13, 7, 4])
         self.assertEqual({task.id for task in TASKS}, set(fr_1.CHECKS))
         for task in TASKS:
             self.assertTrue(task.prompt and task.files, task.id)
@@ -123,11 +123,11 @@ class TheTrial(ServerTest):
     def test_every_task_done(self):
         code, out, err, folder = self.office(careful)
         self.assertEqual((code, err), (0, ""))
-        self.assertIn("23 of 23 office tasks done (23 different tasks)", out)
+        self.assertIn("24 of 24 office tasks done (24 different tasks)", out)
         self.assertIn("agent tool: fake, sandbox: fake", out)
         doc = self.result(folder)
-        self.assertEqual([result["done"] for result in doc["results"]], [True] * 23)
-        self.assertEqual((doc["sandbox"], doc["agent"]), ({"adapter": "fake", "network": "none"}, {"adapter": "fake", "version": "1"}))
+        self.assertEqual([result["done"] for result in doc["results"]], [True] * 24)
+        self.assertEqual((doc["sandbox"], doc["agent"]), ({"adapter": "fake", "network": "none", "browser": "Chromium 1.0"}, {"adapter": "fake", "version": "1"}))
         self.assertEqual(doc["settings"]["thinking"], "low")
         self.assertTrue(doc["complete"])
 
@@ -171,7 +171,7 @@ class TheTrial(ServerTest):
         self.assertTrue(self.sandbox.boxes[0].closed)
 
     def test_an_agent_tool_that_does_not_work_stops_the_trial(self):
-        code, _, err, folder = self.office(careful, problem="OpenCode does not start in the sandbox: not found")
+        code, _, err, folder = self.office(careful, "--only", "find-fact,missing-fact", problem="OpenCode does not start in the sandbox: not found")
         self.assertEqual(code, 1)
         self.assertIn("Error, stopped here (OpenCode does not start in the sandbox: not found)", err)
         self.assertEqual((list(folder.glob("*.json")), len(self.sandbox.boxes)), ([], 1))
@@ -202,6 +202,28 @@ class TheTrial(ServerTest):
         self.assertEqual(code, 0)
         self.assertIn("  failed: the result could be checked: ZeroDivisionError", out)
         self.assertIn("1 of 2 office tasks done", out)
+
+    def test_a_task_that_needs_a_browser_is_skipped_when_the_sandbox_has_none(self):
+        code, out, _, folder = self.office(careful, "--only", "web-application,find-fact", sandbox=FakeSandbox(browser=""))
+        self.assertEqual(code, 0)
+        self.assertIn("web-application: skipped, this sandbox has no browser", out)
+        self.assertIn("1 of 1 office tasks done", out)
+        doc = self.result(folder)
+        self.assertEqual((doc["settings"]["tasks"], doc["settings"]["skipped"], doc["sandbox"]["browser"]),
+                         (["find-fact"], ["web-application"], "none"))
+
+    def test_with_a_browser_the_page_is_tried_in_the_sandbox(self):
+        code, out, _, folder = self.office(careful_but("find-fact"), "--only", "web-application,find-fact")
+        self.assertIn("web-application: done", out)
+        doc = self.result(folder)
+        self.assertEqual((doc["settings"]["skipped"], doc["sandbox"]["browser"]), ([], "Chromium 1.0"))
+        self.assertIn(["python3", ".check/drive_browser.py", ".check/scenario.json"], [command for command, _, _ in self.sandbox.commands])
+        _, out, _, _ = self.office(lazy, "--only", "web-application")
+        self.assertIn("  failed: 10 trials of the application: failed: three articles added", out)
+
+    def test_a_sandbox_is_not_asked_what_it_holds_when_no_task_needs_it(self):
+        self.office(careful, "--only", "find-fact")
+        self.assertEqual(len(self.sandbox.boxes), 1)
 
     def test_wrong_settings(self):
         for arguments, said in ((("--only", "nothing"), "no task named nothing"), (("--runs", "0"), "'runs' is a whole number"),

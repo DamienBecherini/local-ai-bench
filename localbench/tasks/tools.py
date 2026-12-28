@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
 
 Criterion = tuple[str, "bool | None", str]  # name, passed (None: a bonus that was not earned), detail
 
@@ -79,6 +81,33 @@ def table(content: bytes) -> list[list[str]]:
     read = text(content)
     separator = ";" if read.count(";") >= read.count(",") / 2 else ","
     return [row for row in csv.reader(io.StringIO(read), delimiter=separator) if any(cell.strip() for cell in row)]
+
+
+DRIVER = Path(__file__).with_name("drive_browser.py")
+CHECK_FOLDER = ".check"  # what a check adds to the sandbox, after the work of the agent was read
+
+
+def browser(box) -> str:
+    """How the browser of a sandbox names itself ("Chromium 156..."), or "" when it has none."""
+    box.put({f"{CHECK_FOLDER}/{DRIVER.name}": DRIVER.read_bytes()})
+    code, printed = box.run(["python3", f"{CHECK_FOLDER}/{DRIVER.name}", "--version"], 30)
+    return " ".join(printed.split())[:60] if code == 0 else ""
+
+
+def play_in_browser(box, scenario: dict) -> dict:
+    """Opens a page of the work folder in the browser of the sandbox and plays a scenario (see
+    drive_browser.py). Returns {step name: True, False, or the text of an error}."""
+    box.put({f"{CHECK_FOLDER}/{DRIVER.name}": DRIVER.read_bytes(), f"{CHECK_FOLDER}/scenario.json": json.dumps(scenario).encode("utf-8")})
+    _, printed = box.run(["python3", f"{CHECK_FOLDER}/{DRIVER.name}", f"{CHECK_FOLDER}/scenario.json"], 120)
+    try:
+        played = json.loads(printed.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"the browser could be driven": printed.strip()[-200:]}
+    return played["results"] if played.get("browser") else {"a browser in the sandbox": "none"}
+
+
+# What a task may need from the sandbox besides python3 and node: {need: function(box) -> what was found, "" when absent}.
+OFFERS = {"browser": browser}
 
 
 def untouched(work: Work, but: tuple = ()) -> Criterion:

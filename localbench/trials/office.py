@@ -16,7 +16,7 @@ import time
 
 from .. import tasks
 from ..ports import AgentTool, Candidate, Sandbox, SettingsError
-from ..tasks.tools import Work
+from ..tasks.tools import OFFERS, Work
 from ..words import duration
 
 DEFAULTS = {"data": "fr-1", "thinking": "low", "runs": 1, "only": [], "seconds": 420}
@@ -73,6 +73,18 @@ def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: Age
     return result, criteria
 
 
+def offers(sandbox: Sandbox, needs: set) -> dict:
+    """What this sandbox holds of what the chosen tasks need: {need: what was found, "" when absent}.
+    Looked at once, in a sandbox opened for that."""
+    if not needs:
+        return {}
+    box = sandbox.open()
+    try:
+        return {need: OFFERS[need](box) for need in sorted(needs)}
+    finally:
+        box.close()
+
+
 def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox, agent: AgentTool) -> dict:
     data, every = tasks.load(settings["data"])
     unknown = [name for name in settings["only"] if name not in [task.id for task in every]]
@@ -82,6 +94,11 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
         if not isinstance(settings[name], int) or settings[name] < 1:
             raise SettingsError(f"'{name}' is a whole number, 1 or more")
     chosen = [task for task in every if not settings["only"] or task.id in settings["only"]]
+    offered = offers(sandbox, {need for task in chosen for need in task.needs})
+    skipped = [task for task in chosen if not all(offered[need] for need in task.needs)]
+    chosen = [task for task in chosen if task not in skipped]
+    for task in skipped:
+        say(words["office_skipped"].format(name=task.id, needs=", ".join(need for need in task.needs if not offered[need])))
     planned, results, problem, model = len(chosen) * settings["runs"], [], None, candidate.model_name()
     try:
         for turn in range(1, settings["runs"] + 1):
@@ -97,8 +114,8 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
     except OSError as error:
         problem = words["office_failed"].format(error=str(error)[:300])
     return {"settings": {"data": data["id"], "thinking": settings["thinking"], "runs": settings["runs"], "seconds": settings["seconds"],
-                         "tasks": [task.id for task in chosen]},
-            "sandbox": sandbox.describe(), "agent": agent.describe(),
+                         "tasks": [task.id for task in chosen], "skipped": [task.id for task in skipped]},
+            "sandbox": {**sandbox.describe(), **{need: found or "none" for need, found in offered.items()}}, "agent": agent.describe(),
             "results": results, "complete": len(results) == planned, "problem": problem}
 
 

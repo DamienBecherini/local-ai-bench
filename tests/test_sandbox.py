@@ -25,6 +25,7 @@ from localbench.candidates import openai
 from localbench import door as door_module
 from localbench.door import Door
 from localbench.sandboxes import docker
+from localbench.tasks import tools
 from tests.fake import FakeServer, ServerTest
 
 DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -187,6 +188,28 @@ class ARealContainer(ServerTest):
         self.assertEqual(box.files()["made-inside.txt"], b"hello")
         self.assertEqual(box.asked(), [("GET", "/v1/models")])
         self.assertIsNone(box.run(["sleep", "30"], 2)[0])
+
+    def test_a_page_is_tried_in_the_browser_of_the_sandbox(self):
+        tool, image = REAL.split("|")
+        box = docker.create({"command": tool.split(), "image": image}).open()
+        self.addCleanup(box.close)
+        if not tools.browser(box):
+            self.skipTest("this image has no browser")
+        box.put({"index.html": b"<html><head><title>start</title></head><body><script>document.title = 'ready'</script></body></html>"})
+        played = tools.play_in_browser(box, {"page": "index.html", "prelude": "const title = () => document.title;", "steps": [
+            {"name": "the script of the page ran", "do": "return title() === 'ready';"},
+            {"name": "a dialog does not block", "do": "alert('nobody is there'); return true;"},
+            {"name": "something is stored", "do": "localStorage.setItem('kept', 'yes'); return true;"},
+            {"reopen": True},
+            {"name": "it is still there after the page was closed", "do": "return localStorage.getItem('kept') === 'yes';"},
+            {"name": "a wrong expectation", "do": "return title() === 'something else';"},
+            {"name": "an error of the page", "do": "return nothing.here;"},
+            {"name": "no internet from the page", "do": "try { await fetch('https://example.org'); return false; } catch (error) { return true; }"}]})
+        error = played.pop("an error of the page")
+        self.assertIn("ReferenceError: nothing is not defined", error)
+        self.assertEqual(played, {"the script of the page ran": True, "a dialog does not block": True, "something is stored": True,
+                                  "it is still there after the page was closed": True, "a wrong expectation": False,
+                                  "no internet from the page": True})
 
 
 if __name__ == "__main__":

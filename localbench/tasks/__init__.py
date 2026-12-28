@@ -30,6 +30,7 @@ class Task:
     prompt: str  # what is typed to the agent tool
     files: dict  # the start files: {"folder/name.txt": bytes}
     check: Callable  # check(Work) -> [(criterion, passed, detail)]
+    needs: tuple = ()  # what the sandbox must hold for this task besides python3 and node: "browser" (see tools.OFFERS)
 
 
 def load(name: str) -> tuple[dict, list[Task]]:
@@ -46,5 +47,5 @@ def load(name: str) -> tuple[dict, list[Task]]:
             files[path] = (folder / kept["file"]).read_bytes()
             if hashlib.sha256(files[path]).hexdigest() != kept["sha256"]:
                 raise SettingsError(f"{kept['file']} is not the published file (different fingerprint)")
-        tasks.append(Task(task["id"], task["level"], task["prompt"], files, checks[task["id"]]))
+        tasks.append(Task(task["id"], task["level"], task["prompt"], files, checks[task["id"]], tuple(task.get("needs", ()))))
     return data, tasks

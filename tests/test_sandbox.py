@@ -96,6 +96,34 @@ class Files(unittest.TestCase):
         self.assertEqual(docker.unpack(data.getvalue()), {"real.txt": b"ok"})
 
 
+class TheContainerCommand(unittest.TestCase):
+    def test_what_the_container_is_started_with(self):
+        done = unittest.mock.Mock(returncode=0, stdout=b"", stderr=b"")
+        with unittest.mock.patch("localbench.sandboxes.docker.subprocess.run", return_value=done) as run:
+            docker.create({"command": ["podman"], "image": "my-image"}).open()
+        words = run.call_args.args[0]
+        self.assertEqual(words[:2], ["podman", "run"])
+        for expected in (["--pull", "never"], ["--network", "none"], ["--cap-drop", "ALL"], ["--security-opt", "no-new-privileges"],
+                         ["--user", "1000:1000"], ["--read-only"]):  # an image is never downloaded by the bench
+            self.assertIn(expected, [words[index:index + len(expected)] for index in range(len(words))])
+        self.assertNotIn("-v", words)  # nothing of the computer is shared
+        self.assertNotIn("--volume", words)
+        self.assertNotIn("--mount", words)
+        self.assertEqual(words[-3], "my-image")
+
+    def test_a_container_tool_that_is_missing_is_said(self):
+        with self.assertRaises(docker.SettingsError) as raised:
+            docker.create({"command": ["no-such-container-tool"]}).open()
+        self.assertIn("'no-such-container-tool' is not installed", str(raised.exception))
+
+    def test_a_sandbox_that_does_not_start_is_said(self):
+        refused = unittest.mock.Mock(returncode=125, stdout=b"", stderr=b"No such image: local-ai-bench-office")
+        with unittest.mock.patch("localbench.sandboxes.docker.subprocess.run", return_value=refused):
+            with self.assertRaises(docker.SettingsError) as raised:
+                docker.create({}).open()
+        self.assertIn("the sandbox did not start: No such image", str(raised.exception))
+
+
 @unittest.skipUnless(REAL, "set BENCH_TEST_SANDBOX to try a real container")
 class ARealContainer(ServerTest):
     PROBE = ("import socket, urllib.request\n"

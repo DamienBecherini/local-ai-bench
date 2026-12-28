@@ -29,6 +29,27 @@ low = { reasoning_effort = "low" }
 [judge]
 adapter = "none"
 
+# The sandbox: where a model that acts (office trial) is allowed to work. A container without network, in
+# which the files of a task are copied; the only way out leads to the model.
+[sandbox]
+adapter = "docker"                 # the file localbench/sandboxes/docker.py: Docker, Podman, or a tool that takes the same words
+command = ["docker"]               # how the container tool is called: ["podman"], ["wsl", "-e", "docker"]...
+image = "local-ai-bench-office"    # built on your computer (see the README); the bench never downloads an image
+memory = "4g"                      # limits of one sandbox
+cpus = 4
+processes = 512
+lifetime = 7200                    # seconds after which a forgotten sandbox stops by itself
+
+# The agent tool: the program that lets the model read, write and run commands (office trial).
+[agent]
+adapter = "opencode"               # the file localbench/agents/opencode.py
+command = ["opencode"]             # how it is called inside the sandbox
+prepare = []                       # a command run once in each new sandbox, before the agent tool
+temperature = 0.4
+context = 65536                    # the context window the agent tool is told your model has, in tokens
+output = 8192                      # the longest answer it asks for, in tokens
+images = true                      # false: the agent tool never shows an image to the model
+
 [speed]
 steps = [2000, 8000, 30000, 60000]   # context sizes, in tokens
 pause = 0                            # seconds of rest between two sizes
@@ -38,3 +59,10 @@ data = "fr-1"                # the set of documents: data/vision/fr-1
 thinking = ["off", "low"]    # each document is shown once per level
 runs = 1                     # how many times each document is shown per level
 only = []                    # names of the documents to show; empty: all
+
+[office]
+data = "fr-1"                # the set of tasks: data/office/fr-1
+thinking = "low"             # one level of the [candidate.thinking] table
+runs = 1                     # how many times each task is given
+only = []                    # names of the tasks to give; empty: all
+seconds = 420                # time limit of one task

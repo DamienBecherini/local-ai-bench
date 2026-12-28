@@ -61,14 +61,35 @@ class OpenAICompatible:
     def open(self, path: str, body: dict | None = None):
         return self.send(path, json.dumps(body).encode() if body is not None else None)
 
-    def forward(self, method: str, path: str, content_type: str, body: bytes) -> tuple[int, str, Iterator[bytes]]:
+    def forward(self, method: str, path: str, content_type: str, body: bytes,
+                thinking: str | None = None) -> tuple[int, str, Iterator[bytes]]:
         if not path.startswith("/v1/"):  # the door leads to the API of the model, and to nothing else on that server
             return 404, "application/json", iter([b'{"error": {"message": "only /v1/ goes through the door"}}'])
+        if method == "POST" and path.split("?")[0].endswith("/chat/completions"):
+            body = self.with_settings(body, thinking)
         try:
             answer = self.send(path, body if method == "POST" else None, content_type or "application/json")
         except Refused as refused:
             return refused.status, "application/json", iter([refused.body.encode()])
         return answer.status, answer.headers.get("Content-Type") or "application/json", iter(lambda: answer.read1(65536), b"")
+
+    def level(self, thinking: str | None) -> dict:
+        """The fields that tell this server to think that much."""
+        if thinking is None:
+            return {}
+        if thinking not in self.thinking:
+            raise SettingsError(f"thinking level '{thinking}' is not in the [candidate.thinking] table")
+        return self.thinking[thinking]
+
+    def with_settings(self, body: bytes, thinking: str | None) -> bytes:
+        """A question written by an agent tool, with what the settings of the candidate add to every question."""
+        try:
+            question = json.loads(body)
+        except ValueError:
+            return body
+        if not isinstance(question, dict):
+            return body
+        return json.dumps({**question, **self.level(thinking), **self.extra}).encode()
 
     def send(self, path: str, data: bytes | None, content_type: str = "application/json"):
         headers = {"Content-Type": content_type}
@@ -103,10 +124,7 @@ class OpenAICompatible:
         body = {"model": self.model_name(), "messages": [{"role": "user", "content": content}],
                 "temperature": request.temperature, "max_tokens": request.max_tokens, "stream": True,
                 "stream_options": {"include_usage": True}}
-        if request.thinking is not None:
-            if request.thinking not in self.thinking:
-                raise SettingsError(f"thinking level '{request.thinking}' is not in the [candidate.thinking] table")
-            body.update(self.thinking[request.thinking])
+        body.update(self.level(request.thinking))
         body.update(self.extra)
         return body
 

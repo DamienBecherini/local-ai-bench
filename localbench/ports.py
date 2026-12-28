@@ -1,8 +1,8 @@
 """The ports: what the bench needs from the outside world, said without naming any product.
 
-A trial (localbench/trials/) only knows these classes. An adapter (localbench/candidates/, later
-localbench/judges/) translates one of them to a real tool: a server that speaks the OpenAI chat API, a
-command, another API. The adapter is chosen by its name in the configuration, so adding one is adding a
+A trial (localbench/trials/) only knows these classes. An adapter (localbench/candidates/,
+localbench/sandboxes/, localbench/agents/, later localbench/judges/) translates one of them to a real
+tool: a server that speaks the OpenAI chat API, a container, a command, another API. The adapter is chosen by its name in the configuration, so adding one is adding a
 file: no trial changes, and no "if this model, then..." anywhere.
 
 Each adapter module exposes one function: create(settings: dict) -> the object described here.
@@ -64,10 +64,12 @@ class Candidate(Protocol):
         """What the person should know before the trial starts, as names of messages (localbench/lang/):
         a key about to travel unencrypted, for instance. Empty most of the time."""
 
-    def forward(self, method: str, path: str, content_type: str, body: bytes) -> tuple[int, str, Iterator[bytes]]:
-        """For an agent tool that works in a sandbox: passes its request to the model as it is, and returns
-        the status, the content type and the pieces of the answer. The key is added here, outside the
-        sandbox. An error of the model is an answer like another: it is returned, not raised."""
+    def forward(self, method: str, path: str, content_type: str, body: bytes,
+                thinking: str | None = None) -> tuple[int, str, Iterator[bytes]]:
+        """For an agent tool that works in a sandbox: passes its request to the model, and returns the
+        status, the content type and the pieces of the answer. The key is added here, outside the sandbox,
+        and so is the way this server is told to think (`thinking`: a level name, as in Request). An error
+        of the model is an answer like another: it is returned, not raised."""
 
     def stream(self, request: Request) -> Iterator[Chunk]:
         """Sends the question and yields the answer piece by piece. Raises Refused or OSError."""
@@ -106,6 +108,30 @@ class Sandbox(Protocol):
 
     def open(self) -> Workspace:
         """A new, empty sandbox. Raises SettingsError when it cannot be made (tool missing, image missing)."""
+
+
+@dataclass
+class Outcome:
+    """What an agent tool did with one request."""
+    reply: str = ""  # its last message to the person
+    finished: bool = True  # False: stopped at the time limit
+    turns: int = 0  # how many times it asked the model
+    tokens_written: int = 0
+    tokens_read: int = 0
+    tools: int = 0  # how many times it used a tool (read a file, run a command...)
+    problem: str = ""  # the tool itself did not work (not installed, could not reach the model): nothing was measured
+
+
+class AgentTool(Protocol):
+    """A program that turns a model into something that acts: it gives the model tools (read, write, run
+    a command) and loops until the model says it is done. It always works inside a Workspace."""
+
+    def describe(self) -> dict:
+        """What goes into the result: adapter, version when known, settings that change what the model does."""
+
+    def work(self, box: Workspace, prompt: str, model_url: str, model: str, seconds: int) -> Outcome:
+        """Types `prompt` to the tool in the work folder of `box`, with the model reached at `model_url`
+        (the door of the sandbox), and waits for the end or for the time limit."""
 
 
 class Judge(Protocol):

@@ -14,7 +14,8 @@ What it guarantees, and how:
 Settings, from the [sandbox] table:
 
     command    how the container tool is called: ["docker"], ["podman"], ["wsl", "-e", "docker"]...
-    image      the image to run: it holds the agent tool, python3, tar and timeout
+    image      the image to run, built on this computer and never downloaded by the bench (--pull never):
+               it holds the agent tool, python3, tar and timeout
     memory, cpus, processes, lifetime   the limits
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ from pathlib import Path
 from ..door import Answer, Door
 from ..ports import SettingsError
 
-DEFAULTS = {"command": ["docker"], "image": "", "memory": "4g", "cpus": 4, "processes": 512, "lifetime": 7200}
+DEFAULTS = {"command": ["docker"], "image": "local-ai-bench-office", "memory": "4g", "cpus": 4, "processes": 512, "lifetime": 7200}
 USER, HOME, WORK = "1000:1000", "/home/bench", "/work"
 INSIDE = Path(__file__).with_name("inside.py")
 DOOR_PORT = 8080
@@ -62,7 +63,7 @@ class Container:
         self.tool = [str(word) for word in settings["command"]]
         self.name, self.doors = "local-ai-bench-" + uuid.uuid4().hex[:12], []
         memory = f"size=512m,uid={USER.split(':')[0]},gid={USER.split(':')[1]},mode=700"
-        started = self.call("run", "-d", "--rm", "--init", "--name", self.name, "--network", "none", "--read-only",
+        started = self.call("run", "-d", "--rm", "--init", "--pull", "never", "--name", self.name, "--network", "none", "--read-only",
                             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", USER,
                             "--memory", str(settings["memory"]), "--cpus", str(settings["cpus"]),
                             "--pids-limit", str(settings["processes"]), "--env", f"HOME={HOME}", "--workdir", WORK,

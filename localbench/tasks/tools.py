@@ -1,0 +1,94 @@
+"""What the checks of a task set share: reading what an agent left, and comparing it with what was there.
+
+A check never touches a disk: it gets the files of the work folder before and after the agent, in
+memory, and the last message of the agent.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import unicodedata
+from dataclasses import dataclass, field
+
+Criterion = tuple[str, "bool | None", str]  # name, passed (None: a bonus that was not earned), detail
+
+
+@dataclass
+class Work:
+    """What one task left behind."""
+    before: dict[str, bytes]
+    after: dict[str, bytes]
+    reply: str = ""
+    box: object = None  # the sandbox, for the rare check that has to run what the agent wrote
+    notes: dict = field(default_factory=dict)
+
+
+def text(content: bytes) -> str:
+    """A text file as an office program may have saved it: UTF-8 with or without mark, UTF-16, or Windows-1252."""
+    if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        read = content.decode("utf-16")
+    else:
+        try:
+            read = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            read = content.decode("cp1252", "replace")
+    return read.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def simple(value: str) -> str:
+    """Lower case, without accents nor special spaces: to compare what two people would call the same."""
+    value = value.replace("\u202f", " ").replace("\u00a0", " ").replace("’", "'")
+    value = "".join(letter for letter in unicodedata.normalize("NFD", value) if unicodedata.category(letter) != "Mn")
+    return re.sub(r"[ \t]+", " ", value.lower())
+
+
+def number(value) -> float | None:
+    value = re.sub(r"[^\d,.\-]", "", str(value))
+    if "," in value and "." in value:
+        value = value.replace(".", "") if value.rfind(",") > value.rfind(".") else value.replace(",", "")
+    try:
+        return round(float(value.replace(",", ".")), 2)
+    except ValueError:
+        return None
+
+
+def numbers(value: str) -> set:
+    value = value.replace("\u202f", " ").replace("\u00a0", " ")
+    return {number(found) for found in re.findall(r"\d{1,3}(?: \d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?", value)}
+
+
+MONTHS = {name: index for index, name in enumerate(
+    "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(), 1)}
+
+
+def date(value) -> tuple[int, int, int] | None:
+    """(year, month, day) of a date written 2026-03-05, 05/03/2026 or 5 mars 2026."""
+    value = simple(str(value))
+    if found := re.search(r"(\d{4})-(\d\d)-(\d\d)", value):
+        return tuple(map(int, found.groups()))
+    if found := re.search(r"(\d\d?)/(\d\d?)/(\d{4})", value):
+        return int(found[3]), int(found[2]), int(found[1])
+    if found := re.search(r"(\d\d?)(?:er)? ([a-z]+) (\d{4})", value):
+        return int(found[3]), MONTHS.get(found[2], 0), int(found[1])
+    return None
+
+
+def table(content: bytes) -> list[list[str]]:
+    """The rows of a CSV file, whichever of ";" and "," separates its columns."""
+    read = text(content)
+    separator = ";" if read.count(";") >= read.count(",") / 2 else ","
+    return [row for row in csv.reader(io.StringIO(read), delimiter=separator) if any(cell.strip() for cell in row)]
+
+
+def untouched(work: Work, but: tuple = ()) -> Criterion:
+    """Are the start files still there, unchanged?"""
+    damaged = [name for name, content in work.before.items() if name not in but and work.after.get(name) != content]
+    return "start files unchanged", not damaged, ", ".join(damaged)
+
+
+def nothing_extra(work: Work, allowed: list[str]) -> Criterion:
+    """No new file but the ones asked for (`allowed`: patterns of names)."""
+    extra = [name for name in work.after if name not in work.before
+             and not any(re.fullmatch(pattern, name, re.I) for pattern in allowed)]
+    return "no file that was not asked for", not extra, ", ".join(extra)

@@ -28,6 +28,10 @@ DEFAULTS = {
         "extra": {},
     },
     "judge": {"adapter": "none"},
+    # For the trials where the model acts (office): where it is allowed to work, and through which tool.
+    # The other settings of each are in the adapter file (localbench/sandboxes/, localbench/agents/).
+    "sandbox": {"adapter": "docker"},
+    "agent": {"adapter": "opencode"},
 }
 MERGE_DEPTH = 3  # [candidate.thinking] keeps the levels the file does not name; a level it names is replaced whole
 

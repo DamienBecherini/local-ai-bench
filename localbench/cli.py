@@ -12,6 +12,7 @@ from . import config, machine, report, results, trials, words as wording
 from .ports import Refused, SettingsError
 
 TRIALS = trials.names()
+FOLDERS = {"sandbox": "sandboxes", "agent": "agents"}  # a trial names what it needs (NEEDS); the adapters live here
 
 
 def adapter(kind: str, name) -> object:
@@ -59,6 +60,7 @@ def given(options, trial) -> dict:
 def run_trial(name: str, trial, settings: dict, words: dict) -> int:
     place = settings["candidate"]
     candidate = adapter("candidates", place["adapter"]).create(place)
+    others = {kind: adapter(FOLDERS[kind], settings[kind].get("adapter")).create(settings[kind]) for kind in getattr(trial, "NEEDS", ())}
     for caution in candidate.cautions():
         print(words.get(caution, caution), file=sys.stderr)
     try:
@@ -71,7 +73,7 @@ def run_trial(name: str, trial, settings: dict, words: dict) -> int:
         return 2
     print(words["server"].format(url=place["url"].rstrip("/").removesuffix("/v1"), model=results.public_model(model)), flush=True)
     computer = machine.describe(settings["gpu"] or None)  # read before the trial: what was free at the start
-    outcome = trial.run(candidate, settings[name], words, lambda text: print(text, flush=True))
+    outcome = trial.run(candidate, settings[name], words, lambda text: print(text, flush=True), **others)
     if outcome["problem"]:
         print(outcome["problem"], file=sys.stderr)
     if not outcome["results"]:

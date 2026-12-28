@@ -83,7 +83,9 @@ class Settings(unittest.TestCase):
     def test_the_example_file_is_the_defaults(self):
         trials = {name: importlib.import_module(f"localbench.trials.{name}").DEFAULTS for name in cli.TRIALS}
         example = Path(__file__).parent.parent / "bench.example.toml"
-        self.assertEqual(config.load(str(example), {}, {}), config.merge(config.DEFAULTS, trials))
+        adapters = {kind: {**importlib.import_module(f"localbench.{cli.FOLDERS[kind]}.{config.DEFAULTS[kind]['adapter']}").DEFAULTS,
+                           **config.DEFAULTS[kind]} for kind in cli.FOLDERS}  # each adapter file holds its own defaults
+        self.assertEqual(config.load(str(example), {}, {}), config.merge(config.merge(config.DEFAULTS, trials), adapters))
 
 
 class Report(ServerTest):

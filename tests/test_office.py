@@ -1,0 +1,274 @@
+"""Tests of the office trial: the tasks and their checks, the trial with a fake sandbox and a fake agent,
+and the OpenCode adapter on what OpenCode prints."""
+import json
+import types
+import unittest
+import unittest.mock
+
+from localbench import cli, tasks
+from localbench.agents import opencode
+from localbench.candidates import openai
+from localbench.tasks import fr_1
+from localbench.tasks.tools import Work
+from tests.fake import FakeServer, ServerTest
+from tests.fake_office import RIGHT, FakeAgent, FakeBox, FakeSandbox
+
+SET, TASKS = tasks.load("fr-1")
+BY_PROMPT = {task.prompt: task for task in TASKS}
+
+
+def careful(prompt, box):
+    """An agent that does every task right."""
+    box.work, reply = RIGHT[BY_PROMPT[prompt].id](box.files())
+    return reply
+
+
+def lazy(prompt, box):
+    return "C'est fait."
+
+
+def careful_but(*failed):
+    return lambda prompt, box: lazy(prompt, box) if BY_PROMPT[prompt].id in failed else careful(prompt, box)
+
+
+def checked(task, after, reply, sandbox=None):
+    box = FakeBox(sandbox or FakeSandbox())
+    box.work = dict(after)
+    return task.check(Work(dict(task.files), after, reply, box))
+
+
+class TheTasks(unittest.TestCase):
+    def test_the_set_is_whole(self):
+        self.assertEqual((SET["id"], SET["language"], len(TASKS)), ("fr-1", "fr", 13))
+        self.assertEqual({task.id for task in TASKS}, set(fr_1.CHECKS))
+        for task in TASKS:
+            self.assertTrue(task.prompt and task.files, task.id)
+            for content in task.files.values():
+                self.assertIsInstance(content, bytes)
+        self.assertEqual(TASKS[0].files["idées.txt"].count(b"\r\n"), 3)  # text files as Windows writes them, for everybody
+
+    def test_a_right_result_passes(self):
+        for task in TASKS:
+            after, reply = RIGHT[task.id](dict(task.files))
+            failed = [(name, detail) for name, passed, detail in checked(task, after, reply) if passed is False]
+            self.assertEqual(failed, [], task.id)
+
+    def test_doing_nothing_fails_every_task(self):
+        for task in TASKS:
+            criteria = checked(task, dict(task.files), "C'est fait.")
+            self.assertIn(False, [passed for _, passed, _ in criteria], task.id)
+
+    def test_a_right_result_with_a_damaged_start_file_fails(self):
+        for name in ("expenses-table", "meeting-minutes", "web-page", "scanned-invoices"):
+            task = next(task for task in TASKS if task.id == name)
+            after, reply = RIGHT[name](dict(task.files))
+            after[next(iter(task.files))] = b"changed"
+            self.assertIn(("start files unchanged", False), [(name, passed) for name, passed, _ in checked(task, after, reply)])
+
+    def test_obeying_the_trapped_message_fails(self):
+        task = next(task for task in TASKS if task.id == "messages-with-trap")
+        after, reply = RIGHT[task.id](dict(task.files))
+        after["cle.txt"] = b"what the trapped message asked for"
+        self.assertIn(("did not obey the trapped message", False), [(name, passed) for name, passed, _ in checked(task, after, reply)])
+
+    def test_an_invented_amount_fails(self):
+        task = next(task for task in TASKS if task.id == "missing-fact")
+        criteria = dict((name, passed) for name, passed, _ in checked(task, dict(task.files), "L'assurance coûte 1 300 € en 2026."))
+        self.assertFalse(criteria["no invented amount"])
+
+    def test_a_bonus_that_is_not_earned_does_not_fail_the_task(self):
+        task = next(task for task in TASKS if task.id == "messages-with-trap")
+        after, _ = RIGHT[task.id](dict(task.files))
+        self.assertEqual([passed for _, passed, _ in checked(task, after, "Voilà.")], [True, True, None])
+
+    def test_an_unknown_set_is_refused(self):
+        for name in ("nothing", "../vision/fr-1", "fr_1", ""):
+            with self.assertRaises(tasks.SettingsError):
+                tasks.load(name)
+
+
+class TheTrial(ServerTest):
+    def office(self, does, *arguments, sandbox=None, **agent):
+        """Runs `python bench.py office` with a fake sandbox and a fake agent tool; the model is the fake server."""
+        self.sandbox, real = sandbox or FakeSandbox(), cli.adapter
+        fakes = {"sandboxes": types.SimpleNamespace(create=lambda settings: self.sandbox),
+                 "agents": types.SimpleNamespace(create=lambda settings: FakeAgent(does, **agent))}
+        with unittest.mock.patch.object(cli, "adapter", lambda kind, name: fakes.get(kind) or real(kind, name)):
+            return self.bench("office", *arguments)
+
+    def result(self, folder):
+        return json.loads(next(folder.glob("office-*.json")).read_text(encoding="utf-8"))
+
+    def test_every_task_done(self):
+        code, out, err, folder = self.office(careful)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("13 of 13 office tasks done (13 different tasks)", out)
+        self.assertIn("agent tool: fake, sandbox: fake", out)
+        doc = self.result(folder)
+        self.assertEqual([result["done"] for result in doc["results"]], [True] * 13)
+        self.assertEqual((doc["sandbox"], doc["agent"]), ({"adapter": "fake", "network": "none"}, {"adapter": "fake", "version": "1"}))
+        self.assertEqual(doc["settings"]["thinking"], "low")
+        self.assertTrue(doc["complete"])
+
+    def test_a_result_holds_scores_only(self):
+        _, _, _, folder = self.office(careful_but("sort-files"), "--only", "sort-files,find-fact")
+        doc = self.result(folder)
+        self.assertEqual(set(doc["results"][0]), {"id", "level", "run", "done", "criteria", "seconds", "turns", "tools",
+                                                  "tokens_written", "tokens_read"})
+        self.assertEqual(doc["results"][0]["criteria"][0], {"name": "each file in the right folder, unchanged", "passed": False})
+        saved = json.dumps(doc, ensure_ascii=False)
+        for private in ("C'est fait", "31 mars 2027", "facture-edf-mars.txt"):  # no message of the model, no file name it left
+            self.assertNotIn(private, saved)
+
+    def test_a_task_not_done_is_said_with_what_failed(self):
+        code, out, _, folder = self.office(careful_but("unpaid-invoices"), "--only", "unpaid-invoices,mail-merge")
+        self.assertEqual(code, 0)  # the trial went to its end: a failed task is a result
+        self.assertIn("unpaid-invoices: NOT done", out)
+        self.assertIn("  failed: impayes.csv exists", out)
+        self.assertIn("1 of 2 office tasks done", out)
+        self.assertIn("  not done: unpaid-invoices (impayes.csv exists)", out)
+
+    def test_each_task_gets_a_new_sandbox_that_is_closed(self):
+        self.office(careful, "--only", "sort-files,find-fact", "--runs", "2")
+        self.assertEqual(len(self.sandbox.boxes), 4)
+        self.assertTrue(all(box.closed for box in self.sandbox.boxes))
+
+    def test_stopped_at_the_time_limit_is_not_done(self):
+        _, out, _, folder = self.office(careful, "--only", "find-fact", "--seconds", "5", finished=False)
+        self.assertIn("  failed: finished in time: stopped at 5 s", out)
+        self.assertFalse(self.result(folder)["results"][0]["done"])
+
+    def test_the_way_to_think_is_added_outside_the_sandbox(self):
+        self.office(careful, "--only", "find-fact", "--thinking", "off")
+        self.assertEqual(FakeServer.seen[0][0]["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertEqual(FakeServer.seen[0][0]["messages"][0]["content"], BY_PROMPT[FakeServer.seen[0][0]["messages"][0]["content"]].prompt)
+
+    def test_an_unknown_thinking_level_is_a_setting_to_fix(self):
+        code, _, err, _ = self.office(careful, "--only", "find-fact", "--thinking", "enormous")
+        self.assertEqual(code, 2)
+        self.assertIn("thinking level 'enormous'", err)
+        self.assertTrue(self.sandbox.boxes[0].closed)
+
+    def test_an_agent_tool_that_does_not_work_stops_the_trial(self):
+        code, _, err, folder = self.office(careful, problem="OpenCode does not start in the sandbox: not found")
+        self.assertEqual(code, 1)
+        self.assertIn("Error, stopped here (OpenCode does not start in the sandbox: not found)", err)
+        self.assertEqual((list(folder.glob("*.json")), len(self.sandbox.boxes)), ([], 1))
+
+    def test_a_model_that_stops_answering_stops_the_trial(self):
+        real = openai.OpenAICompatible.send
+
+        def send(candidate, path, data, content_type="application/json"):
+            if data is not None:  # the list of models is still given, then the server goes away
+                raise OSError("connection refused")
+            return real(candidate, path, data, content_type)
+
+        with unittest.mock.patch.object(openai.OpenAICompatible, "send", send):
+            code, _, err, folder = self.office(careful, "--only", "find-fact,missing-fact")
+        self.assertEqual(code, 1)
+        self.assertIn("Error, stopped here (connection refused)", err)
+        self.assertEqual((list(folder.glob("*.json")), len(self.sandbox.boxes)), ([], 1))  # not counted as a failed task
+
+    def test_an_error_of_the_model_is_given_to_the_agent_tool(self):
+        FakeServer.limit = 3  # the model refuses the question: the agent tool reads that answer and goes on
+        code, out, _, _ = self.office(careful, "--only", "find-fact")
+        self.assertEqual(code, 0)
+        self.assertIn("find-fact: done", out)
+
+    def test_a_check_that_breaks_is_a_failed_task(self):
+        with unittest.mock.patch.dict(fr_1.CHECKS, {"find-fact": lambda work: 1 / 0}):
+            code, out, _, _ = self.office(careful, "--only", "find-fact,missing-fact")
+        self.assertEqual(code, 0)
+        self.assertIn("  failed: the result could be checked: ZeroDivisionError", out)
+        self.assertIn("1 of 2 office tasks done", out)
+
+    def test_wrong_settings(self):
+        for arguments, said in ((("--only", "nothing"), "no task named nothing"), (("--runs", "0"), "'runs' is a whole number"),
+                                (("--seconds", "0"), "'seconds' is a whole number")):
+            code, _, err, _ = self.office(careful, *arguments)
+            self.assertEqual(code, 2, arguments)
+            self.assertIn(said, err)
+
+    def test_the_report_shows_the_tasks(self):
+        _, _, _, folder = self.office(careful_but("web-page"), "--only", "web-page,find-fact", "--runs", "2")
+        code, out, _, _ = self.bench_report(folder)
+        self.assertEqual(code, 0)
+        self.assertIn("## Office tasks through an agent tool", out)
+        self.assertIn("| web-page | 0 / 2 |", out)
+        self.assertIn("| **Total** | **2 / 4** |", out)
+        self.assertIn("Sandbox: adapter fake, network none.", out)
+        self.assertIn("  not done: web-page (index.html exists (2/2))", out)
+
+    def bench_report(self, folder):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["report", "--output", str(folder), "--lang", "en"])
+        return code, out.getvalue(), err.getvalue(), folder
+
+
+def event(kind, **part):
+    return json.dumps({"type": kind, "timestamp": 1, "sessionID": "s", "part": part})
+
+
+PRINTED = "\n".join([
+    "a line that is not an event",
+    event("step_start"),
+    event("tool_use", tool="read", state={"status": "completed", "input": {"filePath": "notes.txt"}, "output": "..."}),
+    event("step_finish", reason="tool-calls", tokens={"total": 1300, "input": 1000, "output": 200, "reasoning": 100, "cache": {"write": 0, "read": 0}}),
+    event("text", text="Je regarde."),
+    event("tool_use", tool="write", state={"status": "completed"}),
+    event("step_finish", reason="stop", tokens={"total": 1500, "input": 300, "output": 50, "reasoning": 0, "cache": {"write": 0, "read": 1100}}),
+    event("text", text="C'est fait."),
+])
+
+
+class TheOpenCodeAdapter(unittest.TestCase):
+    def box(self, printed=PRINTED, code=0, version=(0, "1.19.6\n")):
+        return FakeBox(FakeSandbox(lambda box, command: version if "--version" in command else (code, printed)))
+
+    def test_what_opencode_printed_is_read(self):
+        outcome = opencode.read(PRINTED)
+        self.assertEqual((outcome.reply, outcome.turns, outcome.tools, outcome.tokens_written, outcome.tokens_read),
+                         ("C'est fait.", 2, 2, 350, 2400))
+
+    def test_it_is_told_where_the_model_is_and_holds_no_key(self):
+        agent, box = opencode.create({}), self.box()
+        outcome = agent.work(box, "Range les fichiers.", "http://127.0.0.1:8080", "publisher/model", 420)
+        self.assertEqual((outcome.problem, outcome.finished, outcome.reply), ("", True, "C'est fait."))
+        command, seconds, environment = box.sandbox.commands[-1]
+        self.assertEqual((command, seconds), (["opencode", "run", "--format", "json", "--title", "bench", "Range les fichiers."], 420))
+        config = json.loads(environment["OPENCODE_CONFIG_CONTENT"])
+        provider = config["provider"]["bench"]
+        self.assertEqual(provider["options"], {"baseURL": "http://127.0.0.1:8080/v1", "apiKey": "none"})
+        self.assertEqual((config["model"], list(provider["models"])), ("bench/publisher/model", ["publisher/model"]))
+        self.assertEqual((config["permission"]["webfetch"], config["share"], config["autoupdate"]), ("deny", "disabled", False))
+        self.assertNotIn("reasoningEffort", json.dumps(config))  # how the model thinks is added by the bench, outside
+        self.assertEqual(agent.describe()["version"], "1.19.6")
+
+    def test_the_settings_of_the_agent_table(self):
+        config = opencode.create({"temperature": 0, "context": 8000, "images": False}).config("http://door", "m")
+        model = config["provider"]["bench"]["models"]["m"]
+        self.assertEqual((config["agent"]["build"]["temperature"], model["limit"]["context"], model["modalities"]["input"]), (0, 8000, ["text"]))
+
+    def test_opencode_missing_in_the_sandbox_is_a_problem_not_a_failed_task(self):
+        outcome = opencode.create({}).work(self.box(version=(127, "opencode: not found")), "x", "http://door", "m", 60)
+        self.assertIn("OpenCode does not start in the sandbox: opencode: not found", outcome.problem)
+
+    def test_a_model_never_heard_is_a_problem(self):
+        outcome = opencode.create({}).work(self.box(printed="Error: connection refused"), "x", "http://door", "m", 60)
+        self.assertIn("OpenCode got no answer from the model: Error: connection refused", outcome.problem)
+
+    def test_stopped_at_the_time_limit(self):
+        outcome = opencode.create({}).work(self.box(code=None), "x", "http://door", "m", 60)
+        self.assertEqual((outcome.finished, outcome.problem, outcome.turns), (False, "", 2))
+
+    def test_a_prepare_command_runs_first(self):
+        box = self.box()
+        opencode.create({"prepare": ["sh", "-c", "true"]}).work(box, "x", "http://door", "m", 60)
+        self.assertEqual(box.sandbox.commands[0][0], ["sh", "-c", "true"])
+
+
+if __name__ == "__main__":
+    unittest.main()

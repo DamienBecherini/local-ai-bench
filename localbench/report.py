@@ -81,6 +81,10 @@ def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> li
         out.append(words["settings"].format(details=", ".join(f"{name} {setting(value)}" for name, value in doc["settings"].items())))
         if not doc.get("judge"):
             out.append(words["judge_none"])
+        for kind in ("agent", "sandbox"):  # where the model was allowed to act, and through which tool
+            if isinstance(doc.get(kind), dict):
+                out.append(words["used_" + kind].format(details=", ".join(f"{name} {setting(value)}" for name, value in doc[kind].items()
+                                                                          if not isinstance(value, dict))))
         if identity(doc) != identity(first):
             out.append(words["other_machine"].format(gpu=results.cards(doc["machine"], words) or unknown, model=doc["candidate"]["model"]))
         if not doc.get("complete", True):

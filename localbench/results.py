@@ -4,6 +4,7 @@
     machine     the computer (localbench/machine.py)
     candidate   the model that took the trial, and how it was reached
     judge       who graded what a program cannot check; null when everything was checked by program
+    sandbox, agent   for a trial where the model acts: where it was allowed to work, and through which tool
     settings    what the trial sent (sizes, temperature, thinking...)
     results     one entry per measure, proper to the trial
 """
@@ -33,6 +34,7 @@ def document(trial: str, machine: dict, candidate: dict, note: str, outcome: dic
     candidate = {**candidate, "model": public_model(str(candidate.get("model") or ""))}
     return {"bench": {"name": NAME, "version": VERSION, "trial": trial, "date": f"{now:%Y-%m-%d}", "time": f"{now:%H:%M}"},
             "machine": machine, "candidate": candidate, "judge": None, "note": note,
+            **{kind: outcome[kind] for kind in ("sandbox", "agent") if kind in outcome},
             "settings": outcome["settings"], "complete": outcome["complete"], "results": outcome["results"]}
 
 

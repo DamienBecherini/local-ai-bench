@@ -60,6 +60,8 @@
  "office_line": "{done} of {given} office tasks done ({tasks} different tasks), median {time} per task | agent tool: {agent}, sandbox: {sandbox}",
  "office_missed": "  not done: {name} ({criteria})",
  "office_failed": "Error, stopped here ({error})",
+ "office_skipped_line": "Skipped, the sandbox does not hold what they need: {names}",
+ "office_skipped_cell": "skipped",
  "office_skipped": "{name}: skipped, this sandbox has no {needs} (see the README to build it with one)",
  "col_task": "Task",
  "col_done": "Done",

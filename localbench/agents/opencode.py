@@ -89,7 +89,7 @@ class OpenCode:
         environment = {**ENVIRONMENT, "OPENCODE_CONFIG_CONTENT": json.dumps(self.config(model_url, model))}
         code, printed = box.run(self.command + ["run", "--format", "json", "--title", "bench", prompt], seconds, environment)
         outcome = read(printed)
-        outcome.finished = code is not None
+        outcome.finished, outcome.trace = code is not None, printed
         if not outcome.turns:  # the model was never heard: nothing to say about it
             outcome.problem = f"OpenCode got no answer from the model: {' '.join(printed.split())[-SHOWN_OF_A_PROBLEM:]}"
         return outcome

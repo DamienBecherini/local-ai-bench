@@ -2,7 +2,7 @@ Aide-moi à mesurer ce que mon IA locale sait faire sur ce PC, avec l'outil loca
 
 Règles :
 - Ne supprime et ne déplace aucun de mes fichiers existants.
-- Ne télécharge que depuis https://github.com/DamienBecherini/local-ai-bench.
+- Ne télécharge que depuis https://github.com/DamienBecherini/local-ai-bench. Une exception, à l'étape 9 et seulement avec mon accord : construire l'image de l'épreuve office télécharge depuis Docker Hub, Debian et npm.
 - Le banc ne doit parler qu'à mon modèle local, sur ce PC (127.0.0.1). Rien ne doit partir ailleurs.
 - Ne lis pas mes documents : le banc utilise son propre texte et ses propres images, inventés.
 - Ne me demande jamais de coller une clé ou un mot de passe ici. Si mon serveur demande une clé, dis-moi comment la mettre moi-même dans la variable d'environnement BENCH_API_KEY de mon terminal.
@@ -20,3 +20,6 @@ Règles :
 7. Lance : python bench.py report --lang fr
    Montre-moi le rapport et dis-moi où est le fichier. Rappelle-moi de le relire avant de le publier : il contient le nom de mon matériel et les chiffres, ni nom d'utilisateur ni chemin de fichier.
 8. Seulement si je demande l'essai long de vitesse : explique-moi qu'il faut un modèle démarré avec une fenêtre de contexte de plus de 200 000 jetons, que l'essai dure plusieurs minutes et fait chauffer le PC. Puis lance : python bench.py speed --lang fr --url <adresse de mon modèle> --engine "<...>" --steps 100000,200000 --pause 20
+9. Seulement si je demande l'épreuve office : le modèle y lance des commandes, dans un conteneur sans réseau qui ne voit aucun de mes fichiers. Il faut Docker ou Podman déjà installé et démarré (n'en installe pas sans me demander), et une image à construire une fois, ce qui télécharge environ 1,8 Go. Dis-le-moi, attends mon accord, puis lance depuis le dossier extrait : docker build -t local-ai-bench-office --build-arg BROWSER=chromium sandbox
+   Puis : python bench.py office --lang fr --url <adresse de mon modèle> --engine "<...>"
+   L'épreuve donne au modèle 24 tâches de bureau, sept minutes chacune au plus : compte un quart d'heure à une demi-heure, davantage avec un modèle lent. Relance ensuite le rapport.

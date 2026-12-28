@@ -66,3 +66,4 @@ thinking = "low"             # one level of the [candidate.thinking] table
 runs = 1                     # how many times each task is given
 only = []                    # names of the tasks to give; empty: all
 seconds = 420                # time limit of one task
+traces = ""                  # a folder where what the agent tool printed is kept, one file per task; empty: not kept

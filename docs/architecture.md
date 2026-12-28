@@ -31,6 +31,7 @@ localbench/
   trials/vision.py
   trials/office.py
   tasks/fr_1.py              what a right result looks like for each task of the set fr-1
+  tasks/drive_browser.py     copied into a sandbox: opens a page written by a model and plays a scenario
   checks.py                  checks by program: amount, date, time, text...
   timing.py                  one timed question, the same for every adapter
   machine.py                 what is read on the computer, per system
@@ -88,8 +89,13 @@ sandbox, thrown away afterwards:
   standard output. The bench reads it ([door.py](../localbench/door.py)) and hands it to the candidate,
   and to nothing else. The key is added there: it never enters the sandbox.
 - A program then checks what was left ([tasks/](../localbench/tasks/)): which files exist, what they
-  hold, what the agent said. The one check that has to run code written by the model (a corrected
-  calculation) runs it in the sandbox too.
+  hold, what the agent said. The checks that have to run something written by the model run it in the
+  sandbox too: a corrected calculation with node, a web application in a headless browser driven by
+  [tasks/drive_browser.py](../localbench/tasks/drive_browser.py), through the debugging pipe of the
+  browser and with the standard library only.
+- A task says what it needs from the sandbox besides python3 and node (`"needs": ["browser"]`). The
+  trial looks once at what the sandbox holds; a task whose need is not met is skipped, the bench says
+  so and the result lists it. The browser is an option of the image (`--build-arg BROWSER=chromium`).
 - The result holds scores only: the name of each criterion and whether it passed. No file and no
   message of the model is saved.
 

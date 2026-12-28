@@ -75,7 +75,7 @@ class FakeAgent:
         question = {"model": model, "max_tokens": 5, "messages": [{"role": "user", "content": prompt}]}
         b"".join(box.answer("POST", "/v1/chat/completions", "application/json", json.dumps(question).encode())[2])
         return Outcome(reply=self.does(prompt, box) or "", finished=self.finished, turns=3, tools=2, tokens_written=40,
-                       tokens_read=900, problem=self.problem)
+                       tokens_read=900, problem=self.problem, trace=f"what the fake tool printed for: {prompt[:20]}\n")
 
 
 # ---------------------------------------------------------------------------------------------------

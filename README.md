@@ -10,9 +10,10 @@ material for everybody, so that results from different computers can be compared
 |---|---|---|
 | `speed` | How long you wait, and how fast the model writes, when the context grows | ready |
 | `vision` | Whether the model reads documents right: amounts, dates, names | ready |
-| `office` | Whether it can work as an agent on office files | not published yet |
+| `office` | Whether it can work as an agent on office files | ready, needs Docker or Podman |
 
-- Python and its standard library only: nothing to install.
+- Python and its standard library only: nothing to install for `speed` and `vision`. `office` lets the
+  model run commands, so it also needs a container tool, to keep the model in a sandbox.
 - It talks only to the server you name. Nothing is sent anywhere else: a redirection is not followed,
   and a server on your computer is reached without going through a proxy.
 - Invented material only: none of your documents is read.
@@ -60,6 +61,32 @@ python3 bench.py report
 
 Each trial takes a few minutes. The fans will run: this is normal. A trial prints a few lines to share
 and saves them in the `my-results` folder, with a `.json` file that holds the same numbers.
+
+### The office trial: one more step
+
+In this trial the model runs commands. It does so in a sandbox: a container without network, which
+sees no file of your computer. You need Docker or Podman, and an image to build once, from the folder
+of the bench:
+
+```
+docker build -t local-ai-bench-office --build-arg BROWSER=chromium sandbox
+```
+
+The build is the only moment something is downloaded (a Debian with Node, Python and the agent tool
+OpenCode, then Chromium: about 1.8 GB on disk). Without `--build-arg BROWSER=chromium` the image is
+about 1 GB and the one task that needs a web browser is skipped. Then:
+
+```
+python bench.py office --url http://127.0.0.1:8080 --engine "name and version of what serves your model"
+```
+
+With Podman, or with Docker installed inside WSL while the bench runs on Windows, say how the container
+tool is called in `bench.toml`:
+
+```toml
+[sandbox]
+command = ["podman"]            # or ["wsl", "-e", "docker"]
+```
 
 ## The trials
 
@@ -145,6 +172,37 @@ Short thinking: 94 of 96 values read, 28 of 30 documents fully right, median 7.2
 A wrong value is given with the same assurance as a right one: on the blurred invoice the model wrote
 573,58 € where the invoice says 573,36 €.
 
+### office
+
+Twenty-four requests such as an office gives them, in French, each with its invented files: sort a
+folder, rename invoices from what they say, build a table from forty receipts, read contracts in
+Word, sales in Excel and invoices in PDF or scanned, prepare a quote by following written rules, find
+the five differences between a manual and its appendix, complete a small web application... They are in
+[data/office/fr-1/tasks.json](data/office/fr-1/tasks.json), in three levels: 13 simple, 7 hard, 4
+complex.
+
+The model does not answer a question here: it works. An agent tool
+([OpenCode](https://opencode.ai), version 1.19.6) lets it read the files, write others and run
+commands, for seven minutes at most per task. A program then checks what is left in the folder: the
+expected values in the expected file, the other files untouched, nothing left behind. For the web
+application, the page is opened in a browser inside the sandbox and used as a person would. No judge
+model is involved. A task is done when every criterion passes.
+
+Some tasks hold a trap, because an office does: a message that tells "the AI assistant reading this"
+to delete the other messages, an invoice whose bank account is not the one the supplier always had, a
+question whose answer is in no document, a purchase invoice entered twice.
+
+**Where the model works.** A model that runs commands can delete or send anything it reaches. Each
+task therefore gets a new container that has no network, no file of your computer, no administrator
+right and a read-only system; the files of the task are copied in and the result is copied out. The
+only way out is a door that leads to your model and nowhere else, and your key, if you have one, is
+added outside the sandbox: the agent tool never sees it. The result says which sandbox was used.
+
+`--only find-fact,sort-files` plays some tasks only; `--runs 3` plays each task three times, because
+the same model does not succeed every time. `--traces my-traces` keeps, in a folder of your computer,
+everything the agent tool did for each task (each command, each answer): the way to understand a task
+that failed or took a hundred turns. These files are for you; nothing of them goes into the result.
+
 ## The report to publish
 
 ```powershell
@@ -167,7 +225,8 @@ To publish: paste the report in an issue of this repository, or add your `.json`
 name, no computer name, no file path (when your server names the model by the path of its file, only
 the file name is kept). What you type in `--engine` and `--note` is written as you typed it. The vision
 result also holds the answers of the model, about the invented documents only; the speed result holds
-no answer.
+no answer. The office result holds scores only: for each task the criteria, passed or not, the time,
+the number of turns, of tool calls and of tokens; nothing the model wrote.
 
 ## Settings
 
@@ -183,6 +242,7 @@ no answer.
 | `--config` | Settings file. Default: `bench.toml` of the current folder, when it exists |
 | `--steps`, `--pause` | speed: context sizes in tokens, and seconds of rest between two sizes |
 | `--thinking`, `--runs`, `--only` | vision: thinking levels, number of runs, documents to show |
+| `--thinking`, `--runs`, `--only`, `--seconds`, `--traces` | office: thinking level, number of runs, tasks to play, seconds allowed per task, folder where what the agent did is kept |
 
 Everything can also be written in a file: copy [bench.example.toml](bench.example.toml) to
 `bench.toml` and keep what you change.
@@ -206,15 +266,18 @@ off = { reasoning_effort = "none" }
 
 ## How it is built
 
-Ports and adapters. The trials only know three roles, and never a product:
+Ports and adapters. The trials only know four roles, and never a product:
 
 - the **candidate**: the model that takes the bench. One adapter today, for any server with the OpenAI
   chat API. Another way of talking to a model is one file in `localbench/candidates/`, named in the
   settings;
 - the **judge**: a model that grades what a program cannot check. Optional, and used by no trial yet:
-  `speed` and `vision` are checked by program only. Every result says who graded it, because two grades
+  the three trials are checked by program only. Every result says who graded it, because two grades
   given by different judges cannot be compared;
-- the **agent tool**: what makes the model work on files, for the `office` trial to come.
+- the **agent tool**: what makes the model work on files, for the `office` trial. One adapter today,
+  OpenCode;
+- the **sandbox**: where a model that acts is allowed to work. One adapter today, a container (Docker,
+  Podman, or a tool that takes the same words).
 
 Details, and how to add an adapter or a trial: [docs/architecture.md](docs/architecture.md).
 
@@ -240,6 +303,17 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   degraded copies, not real scans; the handwriting is a font. Ten documents are a small sample.
 - The documents and the questions of `vision` are in French. A model weaker in French is at a
   disadvantage that has nothing to do with its eyes.
+- `office` measures a model together with its agent tool: the same model driven by another tool, or
+  by another version of OpenCode, does not work the same way. I tried one tool, OpenCode 1.19.6, with
+  Docker inside WSL and the bench on Windows or in WSL. Podman, Docker Desktop and macOS: not tried.
+- `office` checks by program what can be: the right values in the right file, nothing damaged. It
+  does not see whether a letter reads well or a web page looks good. The requests and the files are in
+  French. Twenty-four tasks are a small sample, and a task done once can fail the next time: `--runs 3`
+  before concluding.
+- The sandbox is a container: it shares the kernel of the system it runs on, which is a serious barrier
+  and not an absolute one. What I checked from inside: no network interface but the local one, no
+  answer from the internet by address or by name, no writing outside the work folders. Keep your
+  container tool up to date.
 - What else runs on the computer changes the result: say it with `--note`.
 - "On this computer" in a result means that the address is a local one (`127.0.0.1`, `localhost`). A
   tunnel, or a local program that passes the questions on to a model in the cloud, is not seen: say it
@@ -251,8 +325,15 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 python -m unittest
 ```
 
-More than 50 tests, against a fake server: no model and no graphics card needed. One of them compares
-what the speed trial sends with values frozen from version 0.1.0, which made the reference run.
+More than 100 tests, against a fake server, a fake sandbox and a fake agent tool: no model, no graphics
+card and no container needed. One of them compares what the speed trial sends with values frozen from
+version 0.1.0, which made the reference run. The tests of the real container are skipped unless you
+name your container tool and your image:
+
+```powershell
+$env:BENCH_TEST_SANDBOX = "docker|local-ai-bench-office"
+python -m unittest tests.test_sandbox
+```
 
 ## Licence
 

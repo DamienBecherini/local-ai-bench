@@ -2,7 +2,7 @@ Help me measure what my local AI model can do on this computer, with the local-a
 
 Rules:
 - Do not delete or move any of my existing files.
-- Download only from https://github.com/DamienBecherini/local-ai-bench.
+- Download only from https://github.com/DamienBecherini/local-ai-bench. One exception, in step 9 and only with my agreement: building the image of the office trial downloads from Docker Hub, Debian and npm.
 - The bench must talk only to my local model, on this computer (127.0.0.1). Nothing is to be sent anywhere else.
 - Do not read my documents: the bench uses its own invented text and images.
 - Never ask me to paste a key or a password here. If my server asks for a key, tell me how to put it myself in the environment variable BENCH_API_KEY of my terminal.
@@ -20,3 +20,6 @@ Steps:
 7. Run: python bench.py report
    Show me the report and tell me where the file is. Remind me to read it before I publish it: it holds the names of my hardware and the numbers, no user name and no file path.
 8. Only if I ask for the long speed test: explain that it needs the model started with a context window above 200,000 tokens, that it takes several minutes and heats the computer. Then run: python bench.py speed --url <address of my model> --engine "<...>" --steps 100000,200000 --pause 20
+9. Only if I ask for the office trial: in it the model runs commands, inside a container without network that sees none of my files. It needs Docker or Podman already installed and running (do not install one without asking me), and an image to build once, which downloads about 1.8 GB. Tell me that, wait for my agreement, then run from the extracted folder: docker build -t local-ai-bench-office --build-arg BROWSER=chromium sandbox
+   Then: python bench.py office --url <address of my model> --engine "<...>"
+   It gives the model 24 office tasks, seven minutes each at most: count fifteen minutes to half an hour, more with a slow model. Then run the report again.

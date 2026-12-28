@@ -33,6 +33,7 @@ localbench/
   trials/vision.py
   trials/office.py
   tasks/fr_1.py              à quoi ressemble un bon résultat pour chaque tâche du jeu fr-1
+  tasks/drive_browser.py     copié dans un bac à sable : ouvre une page écrite par un modèle et joue un scénario
   checks.py                  vérifications par programme : montant, date, heure, texte…
   timing.py                  une question chronométrée, la même pour tous les adaptateurs
   machine.py                 ce qui est lu sur l'ordinateur, par système
@@ -93,8 +94,15 @@ chaque tâche reçoit un bac à sable neuf, jeté ensuite.
   sortie standard. Le banc la lit ([door.py](../../localbench/door.py)) et la donne au candidat, et à
   rien d'autre. La clé est ajoutée là : elle n'entre jamais dans le bac à sable.
 - Un programme contrôle ensuite ce qui reste ([tasks/](../../localbench/tasks/)) : quels fichiers
-  existent, ce qu'ils contiennent, ce que l'agent a dit. Le seul contrôle qui doit exécuter du code
-  écrit par le modèle (un calcul corrigé) l'exécute lui aussi dans le bac à sable.
+  existent, ce qu'ils contiennent, ce que l'agent a dit. Les contrôles qui doivent exécuter quelque
+  chose d'écrit par le modèle l'exécutent eux aussi dans le bac à sable : un calcul corrigé avec node,
+  une application web dans un navigateur sans écran, piloté par
+  [tasks/drive_browser.py](../../localbench/tasks/drive_browser.py) par le tube de débogage du
+  navigateur, avec la bibliothèque standard seulement.
+- Une tâche dit ce qu'elle demande au bac à sable en plus de python3 et de node
+  (`"needs": ["browser"]`). L'épreuve regarde une fois ce que le bac à sable contient ; une tâche dont
+  le besoin n'est pas couvert est sautée, le banc le dit et le résultat la cite. Le navigateur est une
+  option de l'image (`--build-arg BROWSER=chromium`).
 - Le résultat ne contient que des scores : le nom de chaque critère et s'il est passé. Aucun fichier
   et aucun message du modèle n'est enregistré.
 

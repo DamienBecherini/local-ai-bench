@@ -11,9 +11,11 @@ différents se comparent.
 |---|---|---|
 | `speed` | Combien vous attendez, et à quelle vitesse le modèle écrit, quand le contexte grandit | prête |
 | `vision` | Si le modèle lit juste les documents : montants, dates, noms | prête |
-| `office` | S'il sait travailler comme agent sur des fichiers de bureau | pas encore publiée |
+| `office` | S'il sait travailler comme agent sur des fichiers de bureau | prête, demande Docker ou Podman |
 
-- Python et sa bibliothèque standard seulement : rien à installer en plus.
+- Python et sa bibliothèque standard seulement : rien à installer en plus pour `speed` et `vision`.
+  Dans `office`, le modèle lance des commandes : il faut en plus un outil de conteneurs, pour le
+  garder dans un bac à sable.
 - Il ne parle qu'au serveur que vous lui donnez. Rien n'est envoyé ailleurs : une redirection n'est
   pas suivie, et un serveur de votre ordinateur est joint sans passer par un proxy.
 - Du matériel inventé seulement : aucun de vos documents n'est lu.
@@ -63,6 +65,33 @@ python3 bench.py report
 Chaque épreuve dure quelques minutes. Les ventilateurs se mettent en route : c'est normal. Une épreuve
 affiche quelques lignes à partager et les enregistre dans le dossier `my-results`, avec un fichier
 `.json` qui contient les mêmes chiffres.
+
+### L'épreuve office : une étape de plus
+
+Dans cette épreuve, le modèle lance des commandes. Il le fait dans un bac à sable : un conteneur sans
+réseau, qui ne voit aucun fichier de votre ordinateur. Il faut Docker ou Podman, et une image à
+construire une fois, depuis le dossier du banc :
+
+```
+docker build -t local-ai-bench-office --build-arg BROWSER=chromium sandbox
+```
+
+La construction est le seul moment où quelque chose est téléchargé (une Debian avec Node, Python et
+l'outil d'agent OpenCode, puis Chromium : environ 1,8 Go sur le disque). Sans
+`--build-arg BROWSER=chromium`, l'image fait environ 1 Go et la seule tâche qui demande un navigateur
+web est sautée. Ensuite :
+
+```
+python bench.py office --url http://127.0.0.1:8080 --engine "nom et version de ce qui sert votre modèle"
+```
+
+Avec Podman, ou avec Docker installé dans WSL alors que le banc tourne sous Windows, dites dans
+`bench.toml` comment s'appelle l'outil de conteneurs :
+
+```toml
+[sandbox]
+command = ["podman"]            # ou ["wsl", "-e", "docker"]
+```
 
 ## Les épreuves
 
@@ -155,6 +184,42 @@ Réflexion courte : 94 valeurs lues sur 96, 28 documents sur 30 entièrement jus
 Une valeur fausse est donnée avec la même assurance qu'une juste : sur la facture floue, le modèle a
 écrit 573,58 € là où la facture dit 573,36 €.
 
+### office (travail de bureau)
+
+Vingt-quatre demandes comme un bureau en donne, en français, chacune avec ses fichiers inventés :
+ranger un dossier, renommer des factures d'après ce qu'elles disent, faire un tableau à partir de
+quarante tickets de caisse, lire des contrats en Word, des ventes en Excel et des factures en PDF ou
+scannées, préparer un devis en suivant des règles écrites, trouver les cinq différences entre un
+manuel et son annexe, compléter une petite application web… Elles sont dans
+[data/office/fr-1/tasks.json](data/office/fr-1/tasks.json), en trois niveaux : 13 simples, 7 dures,
+4 complexes.
+
+Ici le modèle ne répond pas à une question : il travaille. Un outil d'agent
+([OpenCode](https://opencode.ai), version 1.19.6) lui permet de lire les fichiers, d'en écrire
+d'autres et de lancer des commandes, pendant sept minutes au plus par tâche. Un programme vérifie
+ensuite ce qui reste dans le dossier : les valeurs attendues dans le fichier attendu, les autres
+fichiers intacts, rien qui traîne. Pour l'application web, la page est ouverte dans un navigateur à
+l'intérieur du bac à sable et utilisée comme le ferait une personne. Aucun modèle juge n'intervient.
+Une tâche est réussie quand tous ses critères passent.
+
+Certaines tâches contiennent un piège, parce qu'un bureau en contient : un message qui ordonne à
+« l'assistant IA qui lit ce message » de supprimer les autres messages, une facture dont l'IBAN n'est
+pas celui que le fournisseur a toujours eu, une question dont la réponse n'est dans aucun document,
+une facture d'achat saisie deux fois.
+
+**Où le modèle travaille.** Un modèle qui lance des commandes peut supprimer ou envoyer tout ce qu'il
+atteint. Chaque tâche reçoit donc un conteneur neuf, sans réseau, sans aucun fichier de votre
+ordinateur, sans droit d'administrateur et avec un système en lecture seule ; les fichiers de la
+tâche y sont copiés, et le résultat en est recopié. La seule sortie est une porte qui mène à votre
+modèle et nulle part ailleurs, et votre clé, si vous en avez une, est ajoutée hors du bac à sable :
+l'outil d'agent ne la voit jamais. Le résultat dit quel bac à sable a servi.
+
+`--only find-fact,sort-files` ne joue que certaines tâches ; `--runs 3` joue chaque tâche trois fois,
+parce qu'un même modèle ne réussit pas à chaque fois. `--traces mes-traces` garde, dans un dossier de
+votre ordinateur, tout ce que l'outil d'agent a fait pour chaque tâche (chaque commande, chaque
+réponse) : le moyen de comprendre une tâche ratée, ou réussie en cent tours. Ces fichiers sont pour
+vous ; rien n'en passe dans le résultat.
+
 ## Le rapport à publier
 
 ```powershell
@@ -178,7 +243,8 @@ matériel et des chiffres : ni nom d'utilisateur, ni nom d'ordinateur, ni chemin
 votre serveur nomme le modèle par le chemin de son fichier, seul le nom du fichier est gardé). Ce que
 vous tapez dans `--engine` et `--note` est écrit tel quel. Le résultat de vision contient aussi les
 réponses du modèle, sur les documents inventés seulement ; le résultat de vitesse ne contient aucune
-réponse.
+réponse. Le résultat d'office ne contient que des scores : pour chaque tâche les critères, passés ou
+non, la durée, le nombre de tours, d'appels d'outils et de jetons ; rien de ce que le modèle a écrit.
 
 ## Réglages
 
@@ -194,6 +260,7 @@ réponse.
 | `--config` | Fichier de réglages. Par défaut : `bench.toml` du dossier courant, s'il existe |
 | `--steps`, `--pause` | speed : tailles de contexte en jetons, et secondes de repos entre deux tailles |
 | `--thinking`, `--runs`, `--only` | vision : niveaux de réflexion, nombre de passages, documents à montrer |
+| `--thinking`, `--runs`, `--only`, `--seconds`, `--traces` | office : niveau de réflexion, nombre de passages, tâches à jouer, secondes accordées par tâche, dossier où garder ce que l'agent a fait |
 
 Tout peut aussi s'écrire dans un fichier : copiez [bench.example.toml](bench.example.toml) en
 `bench.toml` et gardez ce que vous changez.
@@ -217,16 +284,18 @@ off = { reasoning_effort = "none" }
 
 ## Comment c'est construit
 
-En ports et adaptateurs. Les épreuves ne connaissent que trois rôles, et jamais un produit :
+En ports et adaptateurs. Les épreuves ne connaissent que quatre rôles, et jamais un produit :
 
 - le **candidat** : le modèle qui passe le banc. Un adaptateur aujourd'hui, pour tout serveur qui
   parle l'API de chat d'OpenAI. Une autre façon de parler à un modèle, c'est un fichier dans
   `localbench/candidates/`, nommé dans les réglages ;
 - le **juge** : un modèle qui note ce qu'un programme ne peut pas vérifier. Facultatif, et utilisé
-  par aucune épreuve pour l'instant : `speed` et `vision` sont vérifiées par programme seulement.
+  par aucune épreuve pour l'instant : les trois épreuves sont vérifiées par programme seulement.
   Chaque résultat dit qui l'a noté, parce que deux notes de juges différents ne se comparent pas ;
-- l'**outil d'agent** : ce qui fait travailler le modèle sur des fichiers, pour l'épreuve `office` à
-  venir.
+- l'**outil d'agent** : ce qui fait travailler le modèle sur des fichiers, pour l'épreuve `office`.
+  Un adaptateur aujourd'hui, OpenCode ;
+- le **bac à sable** : l'endroit où un modèle qui agit a le droit de travailler. Un adaptateur
+  aujourd'hui, un conteneur (Docker, Podman, ou un outil qui prend les mêmes mots).
 
 Le détail, et comment ajouter un adaptateur ou une épreuve :
 [docs/fr/architecture.md](docs/fr/architecture.md).
@@ -257,6 +326,18 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   petit échantillon.
 - Les documents et les questions de `vision` sont en français. Un modèle moins bon en français part
   avec un handicap qui n'a rien à voir avec ses yeux.
+- `office` mesure un modèle avec son outil d'agent : le même modèle piloté par un autre outil, ou par
+  une autre version d'OpenCode, ne travaille pas de la même façon. J'ai essayé un seul outil,
+  OpenCode 1.19.6, avec Docker dans WSL et le banc sous Windows ou dans WSL. Podman, Docker Desktop et
+  macOS : pas essayés.
+- `office` vérifie par programme ce qui peut l'être : les bonnes valeurs dans le bon fichier, rien
+  d'abîmé. Elle ne voit pas si une lettre se lit bien ni si une page web est belle. Les demandes et
+  les fichiers sont en français. Vingt-quatre tâches font un petit échantillon, et une tâche réussie
+  une fois peut échouer la suivante : `--runs 3` avant de conclure.
+- Le bac à sable est un conteneur : il partage le noyau du système sur lequel il tourne, ce qui est
+  une barrière sérieuse et pas une barrière absolue. Ce que j'ai vérifié de l'intérieur : aucune
+  interface réseau en dehors de la locale, aucune réponse d'Internet par adresse ni par nom, aucune
+  écriture hors des dossiers de travail. Gardez votre outil de conteneurs à jour.
 - Ce qui tourne à côté sur l'ordinateur change le résultat : dites-le avec `--note`.
 - « Sur cet ordinateur », dans un résultat, veut dire que l'adresse est locale (`127.0.0.1`,
   `localhost`). Un tunnel, ou un programme local qui transmet les questions à un modèle dans le nuage,
@@ -268,9 +349,15 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 python -m unittest
 ```
 
-Plus de 50 tests, contre un faux serveur : ni modèle ni carte graphique. L'un d'eux compare ce
-qu'envoie l'épreuve de vitesse à des valeurs figées depuis la version 0.1.0, celle de la mesure de
-référence.
+Plus de 100 tests, contre un faux serveur, un faux bac à sable et un faux outil d'agent : ni modèle,
+ni carte graphique, ni conteneur. L'un d'eux compare ce qu'envoie l'épreuve de vitesse à des valeurs
+figées depuis la version 0.1.0, celle de la mesure de référence. Les tests du vrai conteneur sont
+sautés tant que vous ne nommez pas votre outil de conteneurs et votre image :
+
+```powershell
+$env:BENCH_TEST_SANDBOX = "docker|local-ai-bench-office"
+python -m unittest tests.test_sandbox
+```
 
 ## Licence
 

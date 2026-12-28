@@ -120,6 +120,7 @@ class Outcome:
     tokens_read: int = 0
     tools: int = 0  # how many times it used a tool (read a file, run a command...)
     problem: str = ""  # the tool itself did not work (not installed, could not reach the model): nothing was measured
+    trace: str = ""  # what the tool printed while it worked, as it is: kept on the computer when asked, never in a result
 
 
 class AgentTool(Protocol):

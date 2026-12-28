@@ -7,19 +7,21 @@ the model read, write and run commands until it says it is done; a program then 
 
 A model that runs commands is not trusted: each task runs in a sandbox (localbench/sandboxes/) whose
 only way out leads to the model. The result says which sandbox and which agent tool were used, and holds
-scores only: no file, no message of the model.
+scores only: no file, no message of the model. What the agent tool printed (every command, every answer)
+can be kept in a folder of the computer to understand a run: --traces.
 """
 from __future__ import annotations
 
 import statistics
 import time
+from pathlib import Path
 
 from .. import tasks
 from ..ports import AgentTool, Candidate, Sandbox, SettingsError
 from ..tasks.tools import OFFERS, Work
 from ..words import duration
 
-DEFAULTS = {"data": "fr-1", "thinking": "low", "runs": 1, "only": [], "seconds": 420}
+DEFAULTS = {"data": "fr-1", "thinking": "low", "runs": 1, "only": [], "seconds": 420, "traces": ""}
 NEEDS = ("sandbox", "agent")  # the adapters this trial uses besides the candidate, built from the settings of the same name
 LONGEST_DETAIL = 200
 
@@ -29,17 +31,19 @@ def arguments(parser) -> None:
     parser.add_argument("--runs", type=int, help="how many times each task is given (default 1)")
     parser.add_argument("--only", help="tasks to give, by name, comma-separated (default: all)")
     parser.add_argument("--seconds", type=int, help="time limit of one task (default 420)")
+    parser.add_argument("--traces", help="folder where what the agent tool printed is kept, one file per task (default: not kept)")
 
 
 def settings_from(options) -> dict:
-    given = {name: getattr(options, name) for name in ("thinking", "runs", "seconds") if getattr(options, name) is not None}
+    given = {name: getattr(options, name) for name in ("thinking", "runs", "seconds", "traces") if getattr(options, name) is not None}
     if options.only:
         given["only"] = [name.strip() for name in options.only.split(",") if name.strip()]
     return given
 
 
-def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: AgentTool, settings: dict, model: str) -> tuple[dict, list]:
-    """Gives one task once. Returns the result and the criteria with their details (shown, not saved)."""
+def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: AgentTool, settings: dict, model: str) -> tuple[dict, list, str]:
+    """Gives one task once. Returns the result, the criteria with their details (shown, not saved) and
+    what the agent tool printed (kept in a file when asked, never in the result)."""
     trouble: list[Exception] = []
 
     def answer(method, path, kind, body):
@@ -70,7 +74,7 @@ def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: Age
     result = {"id": task.id, "level": task.level, "done": all(passed is not False for _, passed, _ in criteria),
               "criteria": [{"name": name, "passed": passed} for name, passed, _ in criteria], "seconds": seconds,
               "turns": outcome.turns, "tools": outcome.tools, "tokens_written": outcome.tokens_written, "tokens_read": outcome.tokens_read}
-    return result, criteria
+    return result, criteria, outcome.trace
 
 
 def offers(sandbox: Sandbox, needs: set) -> dict:
@@ -103,8 +107,12 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
     try:
         for turn in range(1, settings["runs"] + 1):
             for task in chosen:
-                result, criteria = attempt(task, candidate, sandbox, agent, settings, model)
+                result, criteria, trace = attempt(task, candidate, sandbox, agent, settings, model)
                 result["run"] = turn
+                if settings["traces"]:
+                    kept = Path(settings["traces"])
+                    kept.mkdir(parents=True, exist_ok=True)
+                    (kept / f"{task.id}-{turn}.txt").write_text(trace, encoding="utf-8", newline="\n")
                 results.append(result)
                 say(words["office_progress"].format(name=task.id, verdict=words["office_done" if result["done"] else "office_not_done"],
                                                     time=duration(result["seconds"], words), turns=result["turns"]))
@@ -143,6 +151,8 @@ def lines(document: dict, words: dict) -> list[str]:
                                        time=duration(statistics.median(result["seconds"] for result in document["results"]), words),
                                        agent=document.get("agent", {}).get("adapter", "?"),
                                        sandbox=document.get("sandbox", {}).get("adapter", "?"))]
+    if document["settings"].get("skipped"):
+        out.append(words["office_skipped_line"].format(names=", ".join(document["settings"]["skipped"])))
     for name, task in total.items():
         if task["failed"]:
             failed = [criterion if task["given"] == 1 else f"{criterion} ({count}/{task['given']})" for criterion, count in task["failed"].items()]
@@ -160,6 +170,8 @@ def table(document: dict, reference: dict | None, words: dict) -> list[str]:
     for name, task in mine.items():
         row = [name, cell(task), duration(statistics.median(task["seconds"]), words)]
         out.append("| " + " | ".join(row + ([cell(theirs[name]) if name in theirs else ""] if theirs else [])) + " |")
+    for name in document["settings"].get("skipped", []):
+        out.append("| " + " | ".join([name, words["office_skipped_cell"], ""] + ([""] if theirs else [])) + " |")
     both = lambda total: "**{} / {}**".format(sum(task["done"] for task in total.values()), sum(task["given"] for task in total.values()))  # noqa: E731
     out.append("| " + " | ".join([f"**{words['total']}**", both(mine), ""] + ([both(theirs)] if theirs else [])) + " |")
     return out

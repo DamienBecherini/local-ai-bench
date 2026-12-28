@@ -1,15 +1,19 @@
 """Tests of the office trial: the tasks and their checks, the trial with a fake sandbox and a fake agent,
 and the OpenCode adapter on what OpenCode prints."""
 import json
+import tempfile
 import types
 import unittest
 import unittest.mock
 
-from localbench import cli, tasks
+from pathlib import Path
+
+from localbench import cli, tasks, words
 from localbench.agents import opencode
 from localbench.candidates import openai
 from localbench.tasks import fr_1
 from localbench.tasks.tools import Work
+from localbench.trials import office
 from tests.fake import FakeServer, ServerTest
 from tests.fake_office import RIGHT, FakeAgent, FakeBox, FakeSandbox
 
@@ -208,6 +212,8 @@ class TheTrial(ServerTest):
         self.assertEqual(code, 0)
         self.assertIn("web-application: skipped, this sandbox has no browser", out)
         self.assertIn("1 of 1 office tasks done", out)
+        self.assertIn("Skipped, the sandbox does not hold what they need: web-application", out)
+        self.assertIn("| web-application | skipped |  |", office.table(self.result(folder), None, words.load("en")))
         doc = self.result(folder)
         self.assertEqual((doc["settings"]["tasks"], doc["settings"]["skipped"], doc["sandbox"]["browser"]),
                          (["find-fact"], ["web-application"], "none"))
@@ -224,6 +230,16 @@ class TheTrial(ServerTest):
     def test_a_sandbox_is_not_asked_what_it_holds_when_no_task_needs_it(self):
         self.office(careful, "--only", "find-fact")
         self.assertEqual(len(self.sandbox.boxes), 1)
+
+    def test_what_the_agent_tool_printed_is_kept_when_asked_and_never_in_the_result(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        kept = Path(temporary.name) / "kept"
+        _, _, _, folder = self.office(careful, "--only", "find-fact", "--runs", "2", "--traces", str(kept))
+        self.assertEqual(sorted(path.name for path in kept.iterdir()), ["find-fact-1.txt", "find-fact-2.txt"])
+        self.assertTrue((kept / "find-fact-1.txt").read_text(encoding="utf-8").startswith("what the fake tool printed for: "))
+        self.assertNotIn("what the fake tool printed", next(folder.glob("office-*.json")).read_text(encoding="utf-8"))
+        self.assertNotIn("traces", self.result(folder)["settings"])
 
     def test_wrong_settings(self):
         for arguments, said in ((("--only", "nothing"), "no task named nothing"), (("--runs", "0"), "'runs' is a whole number"),

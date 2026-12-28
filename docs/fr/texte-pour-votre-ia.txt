@@ -1,0 +1,17 @@
+Aide-moi à mesurer la vitesse de mon IA locale quand je lui donne de longs documents, avec le script context-ramp. Avance étape par étape et demande mon accord avant chaque téléchargement.
+
+Règles :
+- Ne supprime et ne déplace aucun de mes fichiers existants.
+- Ne télécharge que depuis https://github.com/DamienBecherini/context-ramp.
+- Le script ne doit parler qu'à mon modèle local, sur ce PC (127.0.0.1). Rien ne doit partir ailleurs.
+- Ne lis pas mes documents : l'essai utilise son propre texte inventé.
+
+Étapes :
+1. Vérifie que Python 3.9 ou plus récent est installé (python --version). Sinon, dis-moi comment l'installer depuis https://www.python.org et arrête-toi.
+2. Trouve l'adresse de mon modèle local : essaie http://127.0.0.1:8080/v1/models. Si rien ne répond, demande-moi quel programme fait tourner mon modèle et sur quel port. Si le modèle n'est pas démarré, dis-moi comment le démarrer.
+3. Crée un dossier « context-ramp » dans mes Documents et télécharges-y ce fichier : https://raw.githubusercontent.com/DamienBecherini/context-ramp/main/ramp.py
+   Lis-le et confirme-moi qu'il n'utilise que la bibliothèque standard de Python et ne se connecte qu'à l'adresse donnée par --url.
+4. Depuis ce dossier, lance : python ramp.py --url <adresse de mon modèle> --lang fr
+   Il faut une à deux minutes. Les ventilateurs se mettent en route : c'est normal.
+5. Montre-moi les « Lignes à partager » et dis-moi où est le fichier de résultat.
+6. Seulement si je demande l'essai long : explique-moi qu'il faut un modèle démarré avec une fenêtre de contexte de plus de 200 000 jetons, que l'essai dure plusieurs minutes et fait chauffer le PC. Puis lance : python ramp.py --url <adresse de mon modèle> --lang fr --steps 100000,200000 --pause 20

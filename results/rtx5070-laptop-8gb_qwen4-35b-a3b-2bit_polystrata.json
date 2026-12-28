@@ -1,0 +1,79 @@
+{
+ "context": {
+  "version": "0.1.0",
+  "date": "2026-12-28",
+  "model": "qwen4-35b-a3b-ud-iq2_xs",
+  "gpu": [
+   [
+    "NVIDIA GeForce RTX 5070 Laptop GPU",
+    8
+   ]
+  ],
+  "ram_gb": 32,
+  "cpu": "Intel(R) Core(TM) Ultra 9 285H",
+  "system": "Windows",
+  "note": ""
+ },
+ "results": [
+  {
+   "prompt_tokens": 2112,
+   "completion_tokens": 259,
+   "first_word_s": 3.6,
+   "total_s": 6.4,
+   "tokens_per_s": 92.5,
+   "target": 2000,
+   "fact_found": true,
+   "text_sha256": "75bfc61b6dcb"
+  },
+  {
+   "prompt_tokens": 8017,
+   "completion_tokens": 300,
+   "first_word_s": 4.8,
+   "total_s": 8.0,
+   "tokens_per_s": 95.3,
+   "target": 8000,
+   "fact_found": true,
+   "text_sha256": "1e4ef5fce03d"
+  },
+  {
+   "prompt_tokens": 29995,
+   "completion_tokens": 300,
+   "first_word_s": 16.0,
+   "total_s": 19.3,
+   "tokens_per_s": 89.2,
+   "target": 30000,
+   "fact_found": true,
+   "text_sha256": "4a17ea50fadb"
+  },
+  {
+   "prompt_tokens": 60092,
+   "completion_tokens": 300,
+   "first_word_s": 30.5,
+   "total_s": 34.0,
+   "tokens_per_s": 87.1,
+   "target": 60000,
+   "fact_found": true,
+   "text_sha256": "7256717edcd8"
+  },
+  {
+   "prompt_tokens": 100305,
+   "completion_tokens": 300,
+   "first_word_s": 52.3,
+   "total_s": 56.4,
+   "tokens_per_s": 73.4,
+   "target": 100000,
+   "fact_found": true,
+   "text_sha256": "92f2fc9adf25"
+  },
+  {
+   "prompt_tokens": 201299,
+   "completion_tokens": 300,
+   "first_word_s": 106.2,
+   "total_s": 110.6,
+   "tokens_per_s": 67.7,
+   "target": 200000,
+   "fact_found": true,
+   "text_sha256": "b1b0d15b2696"
+  }
+ ]
+}

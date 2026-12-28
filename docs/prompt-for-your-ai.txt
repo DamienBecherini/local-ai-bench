@@ -1,0 +1,17 @@
+Help me measure how fast my local AI model is when I give it long documents, with the context-ramp script. Go step by step and ask for my agreement before each download.
+
+Rules:
+- Do not delete or move any of my existing files.
+- Download only from https://github.com/DamienBecherini/context-ramp.
+- The script must talk only to my local model, on this computer (127.0.0.1). Nothing is to be sent anywhere else.
+- Do not read my documents: the test uses its own invented text.
+
+Steps:
+1. Check that Python 3.9 or later is installed (python --version). If it is not, tell me how to install it from https://www.python.org and stop.
+2. Find the address of my local model: try http://127.0.0.1:8080/v1/models. If nothing answers, ask me which program serves my model and on which port. If the model is not started, tell me how to start it.
+3. Create a folder "context-ramp" in my Documents and download this file into it: https://raw.githubusercontent.com/DamienBecherini/context-ramp/main/ramp.py
+   Read it and confirm to me that it uses only the Python standard library and connects only to the address given by --url.
+4. From that folder, run: python ramp.py --url <address of my model>
+   It takes one to two minutes. The fans will run: this is normal.
+5. Show me the "Lines to share" and tell me where the result file is.
+6. Only if I ask for the long test: explain that it needs the model started with a context window above 200,000 tokens, that it takes several minutes and heats the computer. Then run: python ramp.py --url <address of my model> --steps 100000,200000 --pause 20

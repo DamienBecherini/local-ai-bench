@@ -4,8 +4,8 @@
 
 ## The pattern: ports and adapters
 
-A trial needs things from the outside world: a model to question, later a model to grade and a tool
-that makes a model work on files. If a trial named a product ("call llama.cpp like this"), every new
+A trial needs things from the outside world: a model to question, a tool that makes a model work on
+files, a place where that tool can do no harm, later a model to grade. If a trial named a product ("call llama.cpp like this"), every new
 engine would mean a change in every trial, and the code would fill up with `if engine == ...`.
 
 So the trials only know **ports**: short descriptions of what they need, written in
@@ -21,10 +21,16 @@ asks for the level named `off`.
 bench.py                     entry point: python bench.py <trial | report | machine>
 bench.example.toml           every setting, with its default
 localbench/
-  ports.py                   Candidate, Judge: what the trials need
+  ports.py                   Candidate, Sandbox, AgentTool, Judge: what the trials need
   candidates/openai.py       adapter: any server with the OpenAI chat API
+  sandboxes/docker.py        adapter: a container without network (Docker, Podman)
+  sandboxes/inside.py        the small server copied into a sandbox: its only way out
+  door.py                    the other end of that way out, held by the bench
+  agents/opencode.py         adapter: OpenCode
   trials/speed.py            a trial: what is sent, what is measured, how it is told
   trials/vision.py
+  trials/office.py
+  tasks/fr_1.py              what a right result looks like for each task of the set fr-1
   checks.py                  checks by program: amount, date, time, text...
   timing.py                  one timed question, the same for every adapter
   machine.py                 what is read on the computer, per system
@@ -33,23 +39,62 @@ localbench/
   report.py                  the page to publish
   lang/en.json, fr.json      the messages
 data/vision/fr-1/            documents and expected values of the vision trial
+data/office/fr-1/            requests and start files of the office trial
+sandbox/Dockerfile           the image of the sandbox, to build on your computer
 results/reference/           the reference runs shown next to yours in the report
 tests/
 ```
 
-## The three ports
+## The four ports
 
 **Candidate**: the model that takes the bench. `model_name()`, `describe()` (what goes into the result:
 never a key) and `stream(request)`, which yields the answer piece by piece. The adapter does not time
-anything: `timing.py` does, so that every engine is measured the same way.
+anything: `timing.py` does, so that every engine is measured the same way. `forward(...)` passes on a
+question written by an agent tool, and adds what must stay outside the sandbox: the key, and the way
+this server is told to think.
+
+**Sandbox**: where a model that acts is allowed to work. `open()` gives a new, empty work folder;
+files are copied in and read back in memory, a command runs with a time limit, and `door(answer)`
+opens the one way out. `describe()` says what the sandbox guarantees, and goes into the result: two
+sandboxes do not protect the same way.
+
+**Agent tool**: the program that lets the model read, write and run commands until it says it is done
+(OpenCode, for instance). `work(box, prompt, model_url, model, seconds)` types one request to the tool
+inside a sandbox and returns its last message, how many times it asked the model and whether it ended
+in time.
 
 **Judge**: a model that grades what a program cannot check. The port is written, no adapter yet, and
-no trial uses it: everything `speed` and `vision` report is checked by program, which is free,
+no trial uses it: everything `speed`, `vision` and `office` report is checked by program, which is free,
 reproducible and comparable from one person to the next. When a trial needs a judge, the result will
 say which one graded, in its `judge` field: two grades given by different judges cannot be compared.
 
-**Agent tool**: what makes the model work on files (OpenCode, for instance), for the `office` trial.
-Not written yet.
+## A model that acts: the office trial
+
+In the office trial the model runs commands. Nothing it writes is trusted, so each task gets a new
+sandbox, thrown away afterwards:
+
+```
+ your computer                          │  sandbox: no network, no file of yours
+                                        │
+ the model  ◄── candidate ◄── door.py ◄─┼── inside.py ◄── agent tool ──► the files of the task
+ (and its key)                          │   (127.0.0.1)
+```
+
+- The files of the task are copied in through the pipe of a command, and what the agent left is read
+  back the same way, into memory. Nothing is shared between the computer and the sandbox: no folder,
+  no port.
+- The sandbox has no network at all. The agent tool talks to a small server on its own `127.0.0.1`
+  ([sandboxes/inside.py](../localbench/sandboxes/inside.py)), which writes each question to its
+  standard output. The bench reads it ([door.py](../localbench/door.py)) and hands it to the candidate,
+  and to nothing else. The key is added there: it never enters the sandbox.
+- A program then checks what was left ([tasks/](../localbench/tasks/)): which files exist, what they
+  hold, what the agent said. The one check that has to run code written by the model (a corrected
+  calculation) runs it in the sandbox too.
+- The result holds scores only: the name of each criterion and whether it passed. No file and no
+  message of the model is saved.
+
+A task set is data plus checks: `data/office/<set>/tasks.json` holds the requests and the start files,
+`localbench/tasks/<set>.py` says what a right result looks like.
 
 ## Add a candidate adapter
 
@@ -60,8 +105,9 @@ Not written yet.
    the token counts when the tool gives them.
 3. Use it: `adapter = "<name>"` in `bench.toml`.
 
-[candidates/openai.py](../localbench/candidates/openai.py) is about a hundred lines and can serve as a
-model.
+[candidates/openai.py](../localbench/candidates/openai.py) is under two hundred lines and can serve as
+a model. A sandbox or an agent tool is added the same way: one file in `localbench/sandboxes/` or
+`localbench/agents/`, named in the `[sandbox]` or `[agent]` table.
 
 ## Add a trial
 

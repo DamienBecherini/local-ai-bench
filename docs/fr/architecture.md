@@ -4,8 +4,9 @@
 
 ## Le patron : ports et adaptateurs
 
-Une épreuve a besoin de choses extérieures : un modèle à interroger, plus tard un modèle pour noter
-et un outil qui fait travailler un modèle sur des fichiers. Si une épreuve nommait un produit
+Une épreuve a besoin de choses extérieures : un modèle à interroger, un outil qui fait travailler un
+modèle sur des fichiers, un endroit où cet outil ne peut rien abîmer, plus tard un modèle pour noter.
+Si une épreuve nommait un produit
 (« appelle llama.cpp comme ceci »), chaque nouveau moteur demanderait de modifier chaque épreuve, et
 le code se remplirait de `if moteur == ...`.
 
@@ -22,10 +23,16 @@ des données. La façon de dire à un serveur de ne pas réfléchir est une tabl
 bench.py                     point d'entrée : python bench.py <épreuve | report | machine>
 bench.example.toml           tous les réglages, avec leur valeur par défaut
 localbench/
-  ports.py                   Candidate, Judge : ce dont les épreuves ont besoin
+  ports.py                   Candidate, Sandbox, AgentTool, Judge : ce dont les épreuves ont besoin
   candidates/openai.py       adaptateur : tout serveur qui parle l'API de chat d'OpenAI
+  sandboxes/docker.py        adaptateur : un conteneur sans réseau (Docker, Podman)
+  sandboxes/inside.py        le petit serveur copié dans un bac à sable : sa seule sortie
+  door.py                    l'autre bout de cette sortie, tenu par le banc
+  agents/opencode.py         adaptateur : OpenCode
   trials/speed.py            une épreuve : ce qui est envoyé, ce qui est mesuré, comment c'est dit
   trials/vision.py
+  trials/office.py
+  tasks/fr_1.py              à quoi ressemble un bon résultat pour chaque tâche du jeu fr-1
   checks.py                  vérifications par programme : montant, date, heure, texte…
   timing.py                  une question chronométrée, la même pour tous les adaptateurs
   machine.py                 ce qui est lu sur l'ordinateur, par système
@@ -34,27 +41,65 @@ localbench/
   report.py                  la page à publier
   lang/en.json, fr.json      les messages
 data/vision/fr-1/            documents et valeurs attendues de l'épreuve de vision
+data/office/fr-1/            demandes et fichiers de départ de l'épreuve de bureau
+sandbox/Dockerfile           l'image du bac à sable, à construire sur votre ordinateur
 results/reference/           les mesures de référence affichées à côté des vôtres dans le rapport
 tests/
 ```
 
 Le code, ses noms et ses commentaires sont en anglais.
 
-## Les trois ports
+## Les quatre ports
 
 **Candidat** (`Candidate`) : le modèle qui passe le banc. `model_name()`, `describe()` (ce qui va
 dans le résultat : jamais une clé) et `stream(request)`, qui rend la réponse morceau par morceau.
 L'adaptateur ne chronomètre rien : c'est `timing.py` qui le fait, pour que tous les moteurs soient
-mesurés de la même façon.
+mesurés de la même façon. `forward(...)` transmet une question écrite par un outil d'agent, et y
+ajoute ce qui doit rester hors du bac à sable : la clé, et la façon de dire à ce serveur de réfléchir.
+
+**Bac à sable** (`Sandbox`) : l'endroit où un modèle qui agit a le droit de travailler. `open()` donne
+un dossier de travail neuf et vide ; les fichiers y sont copiés puis relus en mémoire, une commande
+s'y lance avec un délai, et `door(answer)` ouvre la seule sortie. `describe()` dit ce que le bac à
+sable garantit, et va dans le résultat : deux bacs à sable ne protègent pas de la même façon.
+
+**Outil d'agent** (`AgentTool`) : le programme qui laisse le modèle lire, écrire et lancer des
+commandes jusqu'à ce qu'il dise avoir fini (OpenCode, par exemple). `work(box, prompt, model_url,
+model, seconds)` tape une demande à l'outil dans un bac à sable et rend son dernier message, le nombre
+de fois où il a interrogé le modèle, et s'il a fini à temps.
 
 **Juge** (`Judge`) : un modèle qui note ce qu'un programme ne peut pas vérifier. Le port est écrit,
-aucun adaptateur encore, et aucune épreuve ne s'en sert : tout ce que donnent `speed` et `vision` est
-vérifié par programme, ce qui est gratuit, reproductible et comparable d'une personne à l'autre.
+aucun adaptateur encore, et aucune épreuve ne s'en sert : tout ce que donnent `speed`, `vision` et
+`office` est vérifié par programme, ce qui est gratuit, reproductible et comparable d'une personne à l'autre.
 Quand une épreuve aura besoin d'un juge, le résultat dira lequel a noté, dans son champ `judge` :
 deux notes de juges différents ne se comparent pas.
 
-**Outil d'agent** : ce qui fait travailler le modèle sur des fichiers (OpenCode, par exemple), pour
-l'épreuve `office`. Pas encore écrit.
+## Un modèle qui agit : l'épreuve de bureau
+
+Dans l'épreuve `office`, le modèle lance des commandes. Rien de ce qu'il écrit n'est tenu pour sûr :
+chaque tâche reçoit un bac à sable neuf, jeté ensuite.
+
+```
+ votre ordinateur                       │  bac à sable : ni réseau, ni fichier à vous
+                                        │
+ le modèle  ◄── candidat ◄── door.py ◄──┼── inside.py ◄── outil d'agent ──► les fichiers de la tâche
+ (et sa clé)                            │   (127.0.0.1)
+```
+
+- Les fichiers de la tâche sont copiés par le tube d'une commande, et ce que l'agent a laissé est
+  relu de la même façon, en mémoire. Rien n'est partagé entre l'ordinateur et le bac à sable : ni
+  dossier, ni port.
+- Le bac à sable n'a aucun réseau. L'outil d'agent parle à un petit serveur sur son propre `127.0.0.1`
+  ([sandboxes/inside.py](../../localbench/sandboxes/inside.py)), qui écrit chaque question sur sa
+  sortie standard. Le banc la lit ([door.py](../../localbench/door.py)) et la donne au candidat, et à
+  rien d'autre. La clé est ajoutée là : elle n'entre jamais dans le bac à sable.
+- Un programme contrôle ensuite ce qui reste ([tasks/](../../localbench/tasks/)) : quels fichiers
+  existent, ce qu'ils contiennent, ce que l'agent a dit. Le seul contrôle qui doit exécuter du code
+  écrit par le modèle (un calcul corrigé) l'exécute lui aussi dans le bac à sable.
+- Le résultat ne contient que des scores : le nom de chaque critère et s'il est passé. Aucun fichier
+  et aucun message du modèle n'est enregistré.
+
+Un jeu de tâches, ce sont des données et des contrôles : `data/office/<jeu>/tasks.json` contient les
+demandes et les fichiers de départ, `localbench/tasks/<jeu>.py` dit à quoi ressemble un bon résultat.
 
 ## Ajouter un adaptateur de candidat
 
@@ -65,8 +110,9 @@ l'épreuve `office`. Pas encore écrit.
    réflexion, et les comptes de jetons quand l'outil les donne.
 3. Utilisez-le : `adapter = "<nom>"` dans `bench.toml`.
 
-[candidates/openai.py](../../localbench/candidates/openai.py) fait une centaine de lignes et
-peut servir de modèle.
+[candidates/openai.py](../../localbench/candidates/openai.py) fait moins de deux cents lignes et
+peut servir de modèle. Un bac à sable ou un outil d'agent s'ajoute de la même façon : un fichier dans
+`localbench/sandboxes/` ou `localbench/agents/`, nommé dans la table `[sandbox]` ou `[agent]`.
 
 ## Ajouter une épreuve
 

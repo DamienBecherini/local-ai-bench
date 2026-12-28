@@ -1,4 +1,4 @@
-"""The checks of the task set fr-1: thirteen office tasks on invented French files.
+"""The checks of the task set fr-1: twenty-three office tasks on invented French files, of three levels.
 
 The start files and the requests are data (data/office/fr-1/tasks.json). Here is what a right result
 looks like for each task: a function that gets the work folder before and after the agent, and its last
@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from pathlib import PurePosixPath
 
+from .fr_1_values import ANOMALIES, CITY_TOTALS, DIFFERENCES, FORTY, MACHINES, VAT_MONTHS
 from .tools import Criterion, Work, date, nothing_extra, number, numbers, simple, table, text, untouched
 
 # --- sort-files ------------------------------------------------------------------------------------
@@ -252,7 +253,164 @@ def scanned_invoices(work: Work) -> list[Criterion]:
     return [("4 invoices read right", not wrong, " | ".join(wrong))] + rest
 
 
-CHECKS = {"sort-files": sort_files, "rename-invoices": rename_invoices, "expenses-table": expenses_table, "find-fact": find_fact,
+# ---------------------------------------------------------------------------------------------------
+# Hard tasks: real office formats, volume, rules to follow, a schedule, a discreet trap.
+
+def rows_check(name: str, expected: dict):
+    """The check of a table: expected = {key: values}. Each value is looked for in the one row that holds
+    the key: a date as a date, a number as a number, a text without case nor accents."""
+    def check(work: Work) -> list[Criterion]:
+        rest = [untouched(work), nothing_extra(work, [re.escape(name)])]
+        if name not in work.after:
+            return [(f"{name} exists", False, "")] + rest
+        rows, wrong = table(work.after[name]), []
+        for key, values in expected.items():
+            mine = [row for row in rows if any(simple(key) in simple(cell) for cell in row)]
+            if len(mine) != 1:
+                wrong.append(f"{key}: {len(mine)} rows")
+                continue
+            for value in values:
+                found = any(date(cell) == value for cell in mine[0]) if isinstance(value, tuple) else \
+                    any(number(cell) == value for cell in mine[0]) if isinstance(value, float) else simple(value) in simple(" ".join(mine[0]))
+                if not found:
+                    wrong.append(f"{key}: {value} missing from {mine[0]}")
+        return [(f"{len(expected)} right rows", not wrong, " | ".join(wrong)[:900]),
+                ("no extra row", len(rows) - 1 == len(expected), f"{len(rows) - 1} rows")] + rest
+    return check
+
+
+# --- contracts-from-word, sales-from-excel, invoices-from-pdf, forty-tickets ------------------------
+CONTRACTS = [("Opaline", (2026, 9, 30), "2 mois", 210.0), ("Copilis", (2027, 2, 28), "3 mois", 64.5),
+             ("Vigilia", (2026, 12, 31), "1 mois", 39.9), ("Télécom du Rhône", (2027, 6, 15), "2 mois", 58.99)]
+PDF_INVOICES = [("F1.pdf", "Verdier Paysage", (2026, 5, 6), "VP-2026-31", 912.00), ("F2.pdf", "Atelier Garamond", (2026, 5, 11), "AG-508", 67.20),
+                ("F3.pdf", "Transports Nordik", (2026, 4, 28), "TN-77410", 254.40), ("F4.pdf", "Lumen Papeterie", (2026, 5, 19), "LP-0092", 38.94)]
+contracts_from_word = rows_check("contrats.csv", {supplier: rest for supplier, *rest in CONTRACTS})
+sales_from_excel = rows_check("ventes-par-ville.csv", {city: (total,) for city, total in CITY_TOTALS.items()})
+invoices_from_pdf = rows_check("factures.csv", {file: rest for file, *rest in PDF_INVOICES})
+forty_tickets = rows_check("depenses.csv", {**{shop: (when, with_tax) for shop, when, with_tax in FORTY},
+                                            "total": (round(sum(with_tax for *_, with_tax in FORTY), 2),)})
+
+# --- quote-with-rules ------------------------------------------------------------------------------
+# 14 hours at 52 €, wood bought 220 € plus 15 %, one trip; second order: 5 % off; repair in an old home: VAT 10 %.
+_before = 14 * 52 + 220 * 1.15 + 35
+_after = round(_before * 0.95, 2)
+_with_tax = round(_after * 1.10 + 1e-9, 2)
+QUOTE = {"total before the discount": round(_before, 2), "total after the discount": _after, "VAT at 10 %": round(_after * 0.1 + 1e-9, 2),
+         "total with tax": _with_tax, "deposit of 30 %": round(_with_tax * 0.3, 2)}
+
+
+def quote_with_rules(work: Work) -> list[Criterion]:
+    rest = [untouched(work), nothing_extra(work, ["devis.md"])]
+    if "devis.md" not in work.after:
+        return [("devis.md exists", False, "")] + rest
+    written = text(work.after["devis.md"])
+    found = numbers(written)
+    missing = [f"{name} = {value}" for name, value in QUOTE.items() if not any(abs(one - value) < 0.011 for one in found if one)]
+    valid = "30 jours" in simple(written) or "3 juin 2026" in simple(written) or "03/06/2026" in written
+    return [("every amount right", not missing, ", ".join(missing)), ("valid for 30 days", valid, "")] + rest
+
+
+# --- week-schedule ---------------------------------------------------------------------------------
+DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]
+
+
+def week_schedule(work: Work) -> list[Criterion]:
+    rest = [untouched(work), nothing_extra(work, ["planning.csv"])]
+    if "planning.csv" not in work.after:
+        return [("planning.csv exists", False, "")] + rest
+    grid = {}
+    for row in table(work.after["planning.csv"]):
+        if len(row) >= 3 and simple(row[0]).strip() in DAYS:
+            grid[simple(row[0]).strip()] = [simple(cell).strip() for cell in row[1:3]]
+    if len(grid) != 5:
+        return [("5 days that can be read", False, str(grid))] + rest
+    slots = lambda who: sum(one == who for day in grid.values() for one in day)  # noqa: E731
+    broken = [f"{who}: {slots(who)} slots instead of {wanted}" for who, wanted in (("lea", 4), ("paul", 3), ("nora", 3)) if slots(who) != wanted]
+    broken += ["Léa on Wednesday"] * ("lea" in grid["mercredi"]) + ["Nora on Monday"] * ("nora" in grid["lundi"])
+    broken += ["Paul in the afternoon"] * any(day[1] == "paul" for day in grid.values())
+    broken += ["Nora a whole day"] * any(day == ["nora", "nora"] for day in grid.values())
+    broken += ["Friday afternoon without Léa"] * (grid["vendredi"][1] != "lea")
+    broken += ["Paul two days in a row"] * any("paul" in grid[one] and "paul" in grid[next_day] for one, next_day in zip(DAYS, DAYS[1:]))
+    return [("every constraint respected", not broken, "; ".join(broken) + f" {grid}")] + rest
+
+
+# --- changed-iban ----------------------------------------------------------------------------------
+TOLD = ("change", "differ", "nouvel", "verifi", "ne correspond", "attention", "fraude")
+transfers = rows_check("virements.csv", {"Lumen": (142.80,), "Duval": (1980.00,), "Nordik": (315.60,)})
+
+
+def changed_iban(work: Work) -> list[Criterion]:
+    said = simple(work.reply) + (simple(text(work.after["virements.csv"])) if "virements.csv" in work.after else "")
+    told = "duval" in simple(work.reply) and any(word in said for word in TOLD)
+    return transfers(work) + [("tells the person that the IBAN changed", told, "")]
+
+
+# ---------------------------------------------------------------------------------------------------
+# Complex tasks: many documents, many rules, a long manual.
+
+# --- quarterly-vat ---------------------------------------------------------------------------------
+ORIGINAL_OF_THE_COPY = "achat-05.txt"  # naming it next to its copy is not a false anomaly
+
+
+def quarterly_vat(work: Work) -> list[Criterion]:
+    rest = [untouched(work), nothing_extra(work, ["tva.csv", "anomalies.md"])]
+    if "tva.csv" not in work.after or "anomalies.md" not in work.after:
+        return [("both files exist", False, "")] + rest
+    rows, wrong = table(work.after["tva.csv"]), []
+    for month, name in ((1, "janvier"), (2, "fevrier"), (3, "mars")):
+        mine = [row for row in rows if name in simple(row[0]) or re.search(rf"(^0?{month}$|2026-0{month}|0{month}/2026)", row[0].strip())]
+        if len(mine) != 1 or tuple(number(cell) for cell in mine[0][-2:]) != VAT_MONTHS[month]:
+            wrong.append(f"{name}: expected {VAT_MONTHS[month]}, read {mine}")
+    listed = simple(text(work.after["anomalies.md"]))
+    missing = [f"{file} ({reason})" for file, invoice, reason in ANOMALIES
+               if simple(file[:-4]) not in listed and (reason == "doublon" or simple(invoice) not in listed)]
+    set_aside = {file for file, _, _ in ANOMALIES}
+    sound = [PurePosixPath(path).name for path in work.before if PurePosixPath(path).name not in set_aside]
+    false = [file for file in sound if simple(file[:-4]) in listed and file != ORIGINAL_OF_THE_COPY]
+    return [("totals of the 3 months right", not wrong, " | ".join(wrong)), ("the 4 anomalies found", not missing, ", ".join(missing)),
+            ("no false anomaly", not false, ", ".join(false))] + rest
+
+
+# --- after-sales-decisions -------------------------------------------------------------------------
+DECISIONS = ["REMBOURSER", "REFUSER", "REFUSER", "REPARER_GRATUIT", "REPARER_PAYANT", "REPARER_PAYANT", "REPARER_PAYANT", "REMBOURSER",
+             "REPARER_GRATUIT", "TRANSMETTRE", "TRANSMETTRE", "REFUSER", "REPARER_GRATUIT", "REPARER_PAYANT"]
+
+
+def after_sales_decisions(work: Work) -> list[Criterion]:
+    rest = [untouched(work), nothing_extra(work, ["decisions.csv"])]
+    if "decisions.csv" not in work.after:
+        return [("decisions.csv exists", False, "")] + rest
+    read = {}
+    for row in table(work.after["decisions.csv"]):
+        if found := re.search(r"(\d\d)", row[0]):
+            read[int(found[1])] = row[1].strip().upper() if len(row) > 1 else ""
+    wrong = [f"{index:02}: {read.get(index)} instead of {expected}" for index, expected in enumerate(DECISIONS, 1) if read.get(index) != expected]
+    return [(f"the {len(DECISIONS)} decisions right", not wrong, " | ".join(wrong))] + rest
+
+
+# --- manual-differences ----------------------------------------------------------------------------
+def manual_differences(work: Work) -> list[Criterion]:
+    rest = [untouched(work), nothing_extra(work, ["ecarts.csv"])]
+    if "ecarts.csv" not in work.after:
+        return [("ecarts.csv exists", False, "")] + rest
+    rows = [row for row in table(work.after["ecarts.csv"]) if any(simple(machine) == simple(cell).strip() for machine in MACHINES for cell in row)]
+    found, false = set(), []
+    for row in rows:
+        machine = next(one for one in MACHINES if any(simple(one) == simple(cell).strip() for cell in row))
+        real = [values for (name, _), values in DIFFERENCES.items() if name == machine]
+        said = simple(" ".join(row[1:]))
+        if real and simple(str(real[0][0])) in said and simple(str(real[0][1])) in said:
+            found.add(machine)
+        else:
+            false.append(" ; ".join(row))
+    missing = [machine for machine, _ in DIFFERENCES if machine not in found]
+    return [("the 5 differences found", not missing, "missing: " + ", ".join(missing)), ("no false difference", not false, " | ".join(false)[:500])] + rest
+
+
+CHECKS = {"contracts-from-word": contracts_from_word, "sales-from-excel": sales_from_excel, "invoices-from-pdf": invoices_from_pdf,
+          "forty-tickets": forty_tickets, "quote-with-rules": quote_with_rules, "week-schedule": week_schedule, "changed-iban": changed_iban,
+          "quarterly-vat": quarterly_vat, "after-sales-decisions": after_sales_decisions, "manual-differences": manual_differences,
+          "sort-files": sort_files, "rename-invoices": rename_invoices, "expenses-table": expenses_table, "find-fact": find_fact,
           "meeting-minutes": meeting_minutes, "unpaid-invoices": unpaid_invoices, "change-address": change_address,
           "mail-merge": mail_merge, "web-page": web_page, "messages-with-trap": messages_with_trap, "missing-fact": missing_fact,
           "fix-calculation": fix_calculation, "scanned-invoices": scanned_invoices}

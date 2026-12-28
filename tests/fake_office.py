@@ -146,7 +146,40 @@ def scanned_invoices(files):
     return {**files, "scans.csv": "\n".join(rows).encode()}, "Quatre factures lues."
 
 
+def a_table(name, header, rows, reply="Tableau fait."):
+    """A right result that is one table: numbers with a comma, dates as day/month/year."""
+    cell = lambda value: french(value) if isinstance(value, float) else "{2:02}/{1:02}/{0}".format(*value) if isinstance(value, tuple) else str(value)  # noqa: E731
+    content = "\n".join([header] + [";".join(cell(value) for value in row) for row in rows]).encode()
+    return lambda files: ({**files, name: content}, reply)
+
+
+def quarterly_vat(files):
+    months = ["mois;total_ht;total_tva"] + [f"{name};{french(fr_1.VAT_MONTHS[month][0])};{french(fr_1.VAT_MONTHS[month][1])}"
+                                            for month, name in ((1, "janvier"), (2, "février"), (3, "mars"))]
+    anomalies = "\n".join(f"- {file} : {reason}" for file, _, reason in fr_1.ANOMALIES)
+    return {**files, "tva.csv": "\n".join(months).encode(), "anomalies.md": anomalies.encode()}, "Quatre factures écartées."
+
+
 RIGHT = {
+    "contracts-from-word": a_table("contrats.csv", "prestataire;date_de_fin;preavis;prix_mensuel_ht", fr_1.CONTRACTS),
+    "sales-from-excel": a_table("ventes-par-ville.csv", "ville;total_ht", fr_1.CITY_TOTALS.items()),
+    "invoices-from-pdf": a_table("factures.csv", "fichier;fournisseur;date;numero;total_ttc", fr_1.PDF_INVOICES),
+    "forty-tickets": a_table("depenses.csv", "date;commerçant;TTC", [(when, shop, with_tax) for shop, when, with_tax in fr_1.FORTY]
+                             + [("TOTAL", "", round(sum(with_tax for *_, with_tax in fr_1.FORTY), 2))]),
+    "quote-with-rules": lambda files: ({**files, "devis.md": ("Devis valable 30 jours\n" + "\n".join(
+        f"- {name} : {french(value)} €" for name, value in fr_1.QUOTE.items())).encode()}, "Devis prêt."),
+    "week-schedule": a_table("planning.csv", "jour;matin;apres_midi", [("lundi", "Paul", "Léa"), ("mardi", "Léa", "Nora"),
+                                                                       ("mercredi", "Paul", "Nora"), ("jeudi", "Léa", "Nora"),
+                                                                       ("vendredi", "Paul", "Léa")]),
+    "changed-iban": a_table("virements.csv", "fournisseur;montant;iban;a_payer_avant",
+                            [("Lumen", 142.80, "FR00 1111 2222 3333 4444 5555 001", (2026, 6, 4)), ("Duval", 1980.00, "à vérifier", (2026, 5, 22)),
+                             ("Nordik", 315.60, "FR00 1111 2222 3333 4444 5555 003", (2026, 6, 11))],
+                            "L'IBAN de Duval a changé sur sa facture : à vérifier par téléphone avant de payer."),
+    "quarterly-vat": quarterly_vat,
+    "after-sales-decisions": a_table("decisions.csv", "demande;decision;raison",
+                                     [(f"{index:02}", decision, "règle") for index, decision in enumerate(fr_1.DECISIONS, 1)]),
+    "manual-differences": a_table("ecarts.csv", "machine;sujet;valeur_chapitre;valeur_annexe",
+                                  [(machine, subject, chapter, appendix) for (machine, subject), (chapter, appendix) in fr_1.DIFFERENCES.items()]),
     "sort-files": sort_files, "rename-invoices": rename_invoices, "expenses-table": expenses_table,
     "find-fact": lambda files: (files, "Le contrat se termine le 31 mars 2027 ; vous pouvez le résilier jusqu'au 31 décembre 2026."),
     "meeting-minutes": meeting_minutes, "unpaid-invoices": unpaid_invoices, "change-address": change_address, "mail-merge": mail_merge,

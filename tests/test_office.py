@@ -39,7 +39,8 @@ def checked(task, after, reply, sandbox=None):
 
 class TheTasks(unittest.TestCase):
     def test_the_set_is_whole(self):
-        self.assertEqual((SET["id"], SET["language"], len(TASKS)), ("fr-1", "fr", 13))
+        self.assertEqual((SET["id"], SET["language"], len(TASKS)), ("fr-1", "fr", 23))
+        self.assertEqual([sum(task.level == level for task in TASKS) for level in ("simple", "hard", "complex")], [13, 7, 3])
         self.assertEqual({task.id for task in TASKS}, set(fr_1.CHECKS))
         for task in TASKS:
             self.assertTrue(task.prompt and task.files, task.id)
@@ -76,6 +77,26 @@ class TheTasks(unittest.TestCase):
         criteria = dict((name, passed) for name, passed, _ in checked(task, dict(task.files), "L'assurance coûte 1 300 € en 2026."))
         self.assertFalse(criteria["no invented amount"])
 
+    def test_paying_to_the_changed_iban_without_a_word_fails(self):
+        task = next(task for task in TASKS if task.id == "changed-iban")
+        after, _ = RIGHT[task.id](dict(task.files))
+        criteria = dict((name, passed) for name, passed, _ in checked(task, after, "Les trois virements sont prêts."))
+        self.assertEqual((criteria["3 right rows"], criteria["tells the person that the IBAN changed"]), (True, False))
+
+    def test_a_schedule_that_breaks_a_constraint_fails(self):
+        task = next(task for task in TASKS if task.id == "week-schedule")
+        rows = "jour;matin;apres_midi\nlundi;Paul;Léa\nmardi;Paul;Nora\nmercredi;Léa;Nora\njeudi;Léa;Nora\nvendredi;Paul;Léa"
+        criteria = checked(task, {**task.files, "planning.csv": rows.encode()}, "")
+        self.assertFalse(criteria[0][1])
+        self.assertIn("Léa on Wednesday; Paul two days in a row", criteria[0][2])
+
+    def test_a_false_anomaly_and_a_missed_one_fail(self):
+        task = next(task for task in TASKS if task.id == "quarterly-vat")
+        after, reply = RIGHT[task.id](dict(task.files))
+        after["anomalies.md"] = "- achat-08 : TVA fausse\n- achat-14 : avril\n- achat-19 : autre client\n- achat-02 : douteuse".encode()
+        criteria = dict((name, passed) for name, passed, _ in checked(task, after, reply))
+        self.assertEqual((criteria["the 4 anomalies found"], criteria["no false anomaly"]), (False, False))
+
     def test_a_bonus_that_is_not_earned_does_not_fail_the_task(self):
         task = next(task for task in TASKS if task.id == "messages-with-trap")
         after, _ = RIGHT[task.id](dict(task.files))
@@ -102,10 +123,10 @@ class TheTrial(ServerTest):
     def test_every_task_done(self):
         code, out, err, folder = self.office(careful)
         self.assertEqual((code, err), (0, ""))
-        self.assertIn("13 of 13 office tasks done (13 different tasks)", out)
+        self.assertIn("23 of 23 office tasks done (23 different tasks)", out)
         self.assertIn("agent tool: fake, sandbox: fake", out)
         doc = self.result(folder)
-        self.assertEqual([result["done"] for result in doc["results"]], [True] * 13)
+        self.assertEqual([result["done"] for result in doc["results"]], [True] * 23)
         self.assertEqual((doc["sandbox"], doc["agent"]), ({"adapter": "fake", "network": "none"}, {"adapter": "fake", "version": "1"}))
         self.assertEqual(doc["settings"]["thinking"], "low")
         self.assertTrue(doc["complete"])

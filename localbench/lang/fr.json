@@ -12,6 +12,8 @@
  "no_server": "Pas de réponse de {url}. Le modèle est-il démarré ? ({error})",
  "no_model": "Le serveur ne liste aucun modèle : donnez-en un avec --model.",
  "bad_settings": "Réglages : {error}",
+ "settings_file": "Réglages lus dans {path}",
+ "settings_sets": "  ce fichier règle {name} = {value}",
  "key_in_clear": "Attention : cette adresse est sur un autre ordinateur et commence par http://, votre clé voyage donc en clair. Prenez une adresse en https:// quand le serveur n'est pas sur votre propre réseau.",
  "share": "Lignes à partager :",
  "saved": "Enregistré : {path}",

@@ -59,7 +59,7 @@ python3 bench.py vision --url http://127.0.0.1:8080 --engine "name and version o
 python3 bench.py report
 ```
 
-Each trial takes a few minutes. The fans will run: this is normal. A trial prints a few lines to share
+These two trials take a few minutes each. The fans will run: this is normal. A trial prints a few lines to share
 and saves them in the `my-results` folder, with a `.json` file that holds the same numbers.
 
 ### The office trial: one more step
@@ -74,19 +74,29 @@ docker build -t local-ai-bench-office --build-arg BROWSER=chromium sandbox
 
 The build is the only moment something is downloaded (a Debian with Node, Python and the agent tool
 OpenCode, then Chromium: about 1.8 GB on disk). Without `--build-arg BROWSER=chromium` the image is
-about 1 GB and the one task that needs a web browser is skipped. Then:
+about 1 GB and the one task that needs a web browser is skipped.
 
-```
-python bench.py office --url http://127.0.0.1:8080 --engine "name and version of what serves your model"
-```
-
-With Podman, or with Docker installed inside WSL while the bench runs on Windows, say how the container
-tool is called in `bench.toml`:
+When the container tool is not called `docker` where the bench runs, two things change. The build
+command: `podman build` and the same arguments with Podman; `wsl -e docker build` and the same
+arguments when Docker is installed inside WSL and the bench runs on Windows. And the bench must be
+told, in a file named `bench.toml` that you create in the folder of the bench:
 
 ```toml
 [sandbox]
 command = ["podman"]            # or ["wsl", "-e", "docker"]
 ```
+
+Then:
+
+```
+python bench.py office --url http://127.0.0.1:8080 --engine "name and version of what serves your model"
+```
+
+Count a quarter of an hour to half an hour for the 24 tasks, more with a slow model. The model and its
+server must handle tool calls. The agent tool is told that the model has a context window of 65,536
+tokens and reads images: if yours does not, change `context` and `images` in the `[agent]` table
+([bench.example.toml](bench.example.toml) shows every setting). I ran it with Docker and with
+Podman (without root), both inside WSL.
 
 ## The trials
 
@@ -183,8 +193,9 @@ complex.
 
 The model does not answer a question here: it works. An agent tool
 ([OpenCode](https://opencode.ai), version 1.19.6) lets it read the files, write others and run
-commands, for seven minutes at most per task. A program then checks what is left in the folder: the
-expected values in the expected file, the other files untouched, nothing left behind. For the web
+commands, for seven minutes at most per task. A program then checks what is left in the folder, and for
+some tasks the last message of the agent: the expected values in the expected file, the other files
+untouched, nothing left behind. For the web
 application, the page is opened in a browser inside the sandbox and used as a person would. No judge
 model is involved. A task is done when every criterion passes.
 
@@ -196,7 +207,12 @@ question whose answer is in no document, a purchase invoice entered twice.
 task therefore gets a new container that has no network, no file of your computer, no administrator
 right and a read-only system; the files of the task are copied in and the result is copied out. The
 only way out is a door that leads to your model and nowhere else, and your key, if you have one, is
-added outside the sandbox: the agent tool never sees it. The result says which sandbox was used.
+added outside the sandbox: the agent tool never sees it. What goes through that door is checked on the
+way: a chat question to the model you named, with no address for the server to go and fetch, and
+nothing else. What a program prints in the sandbox is kept nowhere by the container tool, and the
+bench stops reading it past a fixed size. When a check has to run what the model wrote (a corrected
+calculation, the web application), it does so in another new container that holds the files the model
+left and nothing of what it started. The result says which sandbox was used.
 
 `--only find-fact,sort-files` plays some tasks only; `--runs 3` plays each task three times, because
 the same model does not succeed every time. `--traces my-traces` keeps, in a folder of your computer,
@@ -253,7 +269,7 @@ name, no computer name, no file path (when your server names the model by the pa
 the file name is kept). What you type in `--engine` and `--note` is written as you typed it. The vision
 result also holds the answers of the model, about the invented documents only; the speed result holds
 no answer. The office result holds scores only: for each task the criteria, passed or not, the time,
-the number of turns, of tool calls and of tokens; nothing the model wrote.
+the number of turns, of tool calls, of tokens and of characters of thinking; nothing the model wrote.
 
 ## Settings
 
@@ -277,12 +293,17 @@ Everything can also be written in a file: copy [bench.example.toml](bench.exampl
 **A server that asks for a key**: put the key in the environment variable `BENCH_API_KEY` (or name
 another variable with `key_env`). The key is never written to a result. It is sent to the address you
 give and nowhere else; if that address is on another computer and starts with `http://`, the key
-travels unencrypted, and the bench tells you so. A `bench.toml` says where your key is sent: write your
-own, do not run the bench with one you were given.
+travels unencrypted, and the bench tells you so.
+
+**A `bench.toml` is not only numbers.** It can name the program your computer runs as the container
+tool (`command` in `[sandbox]`), the address your questions go to, and the environment variable whose
+content is sent there as a key (`key_env`). Write your own, and do not run the bench with a file you
+were given before reading it. When a trial starts, the bench shows which file it read and what that
+file sets among these.
 
 **An engine that switches thinking another way.** A trial asks for a thinking level by its name; the
 `[candidate.thinking]` table says which fields that level adds to the request. The defaults are the
-ones I tried, with PolyStrata only. If your engine ignores them, "without thinking" and "short
+ones I tried, with PolyStrata only (`high`: on one step of a task, not in a whole trial). If your engine ignores them, "without thinking" and "short
 thinking" give about the same times: look at it before comparing. Another
 engine is a few lines of settings, not a change in the code:
 
@@ -310,8 +331,10 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 
 ## Limits
 
-- I tested it with one engine, PolyStrata, and one model. Any server with a streaming OpenAI chat API
-  should work (llama.cpp, Ollama, LM Studio...), but I have not tried them: tell me.
+- I tested it with one engine, PolyStrata, and one model. `speed` and `vision` also ran once on
+  llama.cpp (build b12167), with a small vision model that does not think: the thinking levels were
+  not tried there. Any other server with a streaming OpenAI chat API should work (Ollama, LM
+  Studio...), but I have not tried them: tell me.
 - macOS: written without a Mac to try it on. Linux: run under WSL only.
   Graphics cards other than NVIDIA are read from the system (Windows registry, `/sys` on Linux,
   `system_profiler` on macOS) and I could not try any: check with `python bench.py machine`, and give
@@ -332,15 +355,21 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   disadvantage that has nothing to do with its eyes.
 - `office` measures a model together with its agent tool: the same model driven by another tool, or
   by another version of OpenCode, does not work the same way. I tried one tool, OpenCode 1.19.6, with
-  Docker inside WSL and the bench on Windows or in WSL. Podman, Docker Desktop and macOS: not tried.
+  Docker inside WSL and the bench on Windows or in WSL. With Podman 4.9 without root, inside WSL: the
+  tests of the sandbox and four tasks, not a whole run. Docker Desktop and macOS: not tried.
 - `office` checks by program what can be: the right values in the right file, nothing damaged. It
   does not see whether a letter reads well or a web page looks good. The requests and the files are in
   French. Twenty-four tasks are a small sample, and a task done once can fail the next time: `--runs 3`
   before concluding.
 - The sandbox is a container: it shares the kernel of the system it runs on, which is a serious barrier
   and not an absolute one. What I checked from inside: no network interface but the local one, no
-  answer from the internet by address or by name, no writing outside the work folders. Keep your
-  container tool up to date.
+  answer from the internet by address or by name, no writing to the system: what a program writes
+  goes to folders that live in memory (the work folders, `/dev/shm`) and disappears with the
+  container. Keep your container tool up to date.
+- `office` measures a model that tries to do the work, not one that tries to cheat. The tasks and
+  their checks are public: a model trained on this repository could know the expected values. The
+  numbers of turns, of tool calls and of tokens are what the agent tool says of itself; the time and
+  the characters of thinking are counted by the bench, outside the sandbox.
 - What else runs on the computer changes the result: say it with `--note`.
 - A computer that goes to sleep during a trial freezes it: on my laptop, left alone, eleven minutes
   went by that way between two tasks. The bench therefore asks the system to stay awake, screen
@@ -358,7 +387,7 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 python -m unittest
 ```
 
-More than 100 tests, against a fake server, a fake sandbox and a fake agent tool: no model, no graphics
+More than 140 tests, against a fake server, a fake sandbox and a fake agent tool: no model, no graphics
 card and no container needed. One of them compares what the speed trial sends with values frozen from
 version 0.1.0, which made the reference run. The tests of the real container are skipped unless you
 name your container tool and your image:

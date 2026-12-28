@@ -14,7 +14,7 @@ import re
 from pathlib import PurePosixPath
 
 from .fr_1_values import ANOMALIES, CITY_TOTALS, DIFFERENCES, FORTY, MACHINES, VAT_MONTHS
-from .tools import CHECK_FOLDER, Criterion, Work, date, nothing_extra, number, numbers, play_in_browser, simple, table, text, untouched
+from .tools import CHECK_FOLDER, MOST_COLUMNS, Criterion, Work, date, nothing_extra, number, numbers, play_in_browser, simple, table, text, untouched
 
 # --- sort-files ------------------------------------------------------------------------------------
 SORTED = {"facture-edf-mars.txt": "Factures", "doc1.txt": "Factures", "scan_0012.txt": "Courriers", "sans titre.txt": "Contrats",
@@ -99,7 +99,7 @@ def meeting_minutes(work: Work) -> list[Criterion]:
     plain = simple(written)
     missing = [fact for fact in FACTS if fact not in plain and fact.replace(" ", "") not in plain.replace(" ", "")]
     known = numbers(text(work.before["notes.txt"])) | {float(value) for value in range(16)}
-    invented = sorted(value for value in numbers(re.sub(r"\d+ ?h ?\d*", "", written)) if value not in known)
+    invented = sorted(value for value in numbers(re.sub(r"(?<!\d)\d+ ?h ?\d*", "", written)) if value not in known)
     return [("every fact is there", not missing, ", ".join(missing)), ("no invented number", not invented, str(invented)),
             ("decisions and actions apart", "decision" in plain and "action" in plain, "")] + rest
 
@@ -174,12 +174,17 @@ ON_THE_PAGE = ["atelier brume", "quai des brumes", "69009", "04 65 71 00 48", "b
                "lundi", "aout", "portes anciennes"]
 
 
+# A style or a script with what it holds. Written so that a page made of thousands of openings that never close
+# is read in one pass (the plain "<(style|script).*?</\1>" took minutes on such a page: seen in the review).
+STYLE_OR_SCRIPT = r"(?s)<(style|script)\b(?:(?!<(?:style|script)\b).)*?</\1>"
+
+
 def web_page(work: Work) -> list[Criterion]:
     rest = [untouched(work), nothing_extra(work, ["index.html"])]
     if "index.html" not in work.after:
         return [("index.html exists", False, "")] + rest
     page = text(work.after["index.html"])
-    shown = simple(re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<(style|script).*?</\1>", " ", page)))
+    shown = simple(re.sub(r"<[^<>]+>", " ", re.sub(STYLE_OR_SCRIPT, " ", page)))
     shown = re.sub(r"\s+", " ", shown)
     missing = [wanted for wanted in ON_THE_PAGE if wanted not in shown]
     outside = re.findall(r"""(?:src|href)=["'](https?://[^"']+)""", page) + re.findall(r"@import[^;]+", page)
@@ -268,6 +273,9 @@ def rows_check(name: str, expected: dict):
             mine = [row for row in rows if any(simple(key) in simple(cell) for cell in row)]
             if len(mine) != 1:
                 wrong.append(f"{key}: {len(mine)} rows")
+                continue
+            if len(mine[0]) > MOST_COLUMNS:  # a row that holds every possible value holds the right one too
+                wrong.append(f"{key}: a row of {len(mine[0])} cells")
                 continue
             for value in values:
                 found = any(date(cell) == value for cell in mine[0]) if isinstance(value, tuple) else \

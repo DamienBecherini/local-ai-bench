@@ -49,12 +49,32 @@ def merge(base: dict, over: dict, depth: int = MERGE_DEPTH) -> dict:
     return out
 
 
-def load(path: str | None, trial_defaults: dict[str, dict], given: dict) -> dict:
-    """`path`: the file named by --config, or None to read bench.toml of the current folder when it exists.
-    `trial_defaults`: {"speed": {...}}. `given`: what the command line said, in the same shape."""
-    settings = merge(copy.deepcopy(DEFAULTS), copy.deepcopy(trial_defaults))
+def read(path: str | None) -> tuple[Path | None, dict]:
+    """The settings file and what it holds. `path`: the file named by --config, or None to read bench.toml of
+    the current folder when it exists. A file saved by Windows PowerShell starts with a mark (BOM): it is skipped."""
     file = Path(path) if path else Path(DEFAULT_FILE)
-    if path or file.is_file():
-        with file.open("rb") as stream:
-            settings = merge(settings, tomllib.load(stream))
-    return merge(settings, given)
+    if not path and not file.is_file():
+        return None, {}
+    return file, tomllib.loads(file.read_text(encoding="utf-8-sig"))
+
+
+def load(path: str | None, trial_defaults: dict[str, dict], given: dict) -> dict:
+    """`trial_defaults`: {"speed": {...}}. `given`: what the command line said, in the same shape."""
+    settings = merge(copy.deepcopy(DEFAULTS), copy.deepcopy(trial_defaults))
+    return merge(merge(settings, read(path)[1]), given)
+
+
+# A settings file is not only numbers: these settings name a program this computer will run, or where what
+# the bench sends goes (with the key, when a variable holds one). A file received from somebody else can set
+# them: the bench shows them before it does anything.
+SHOWN_WHEN_SET = (("candidate", "adapter"), ("candidate", "url"), ("candidate", "key_env"), ("sandbox", "adapter"),
+                  ("sandbox", "command"), ("sandbox", "image"), ("agent", "adapter"), ("agent", "command"), ("agent", "prepare"))
+
+
+def worth_showing(held: dict) -> list[tuple[str, object]]:
+    """What a settings file sets among SHOWN_WHEN_SET, unless it is the default: [("sandbox.command", [...])]."""
+    found = []
+    for table, name in SHOWN_WHEN_SET:
+        if isinstance(held.get(table), dict) and name in held[table] and held[table][name] != DEFAULTS.get(table, {}).get(name):
+            found.append((f"{table}.{name}", held[table][name]))
+    return found

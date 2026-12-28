@@ -29,6 +29,13 @@ def system_language() -> str:
     return code[:2] if code[:2] in languages() else "en"
 
 
+def printable(text: object, most: int = 300) -> str:
+    """A text that comes from a model, a file name or a settings file, safe to print: on one line, cut, and
+    without the characters that drive a terminal (colours, moves of the cursor, a new title for the window)."""
+    cleaned = "".join(letter if letter.isprintable() else " " for letter in str(text)[:most * 4])
+    return " ".join(cleaned.split())[:most].rstrip()
+
+
 def decimal(value: float, words: dict) -> str:
     return f"{value:.1f}".replace(".", words["decimal"])
 

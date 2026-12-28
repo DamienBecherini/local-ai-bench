@@ -141,8 +141,8 @@ class AgentTool(Protocol):
 
 
 class Judge(Protocol):
-    """A model that grades what a program cannot check. Optional, and used by no trial yet: speed and
-    vision are checked by program only. Two grades given by different judges cannot be compared, so
+    """A model that grades what a program cannot check. Optional, and used by no trial yet: speed, vision
+    and office are checked by program only. Two grades given by different judges cannot be compared, so
     describe() is written into every result a judge has graded."""
 
     def describe(self) -> dict:

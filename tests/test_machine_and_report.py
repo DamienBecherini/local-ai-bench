@@ -74,6 +74,25 @@ class Settings(unittest.TestCase):
         self.assertEqual(settings["speed"], {"steps": [2000], "pause": 5})
         self.assertEqual(settings["candidate"]["key_env"], "BENCH_API_KEY")
 
+    def test_a_file_saved_by_windows_powershell_is_read(self):
+        """`Out-File -Encoding utf8` of Windows PowerShell 5.1 starts the file with a mark that TOML refuses."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "bench.toml"
+            path.write_bytes(b"\xef\xbb\xbf" + 'note = "caf\u00e9"\n'.encode("utf-8"))
+            self.assertEqual(config.load(str(path), {}, {})["note"], "caf\u00e9")
+
+    def test_what_a_file_makes_the_bench_run_or_send_is_worth_showing(self):
+        """A settings file received from somebody can name a program to run and the variable whose content is sent."""
+        held = {"note": "nothing to show", "candidate": {"url": "https://example.org", "key_env": "AWS_SECRET_ACCESS_KEY", "model": "m"},
+                "sandbox": {"command": ["powershell", "-c", "anything"], "memory": "8g"}, "agent": {"adapter": "opencode", "context": 8192}}
+        self.assertEqual(config.worth_showing(held), [("candidate.url", "https://example.org"), ("candidate.key_env", "AWS_SECRET_ACCESS_KEY"),
+                                                      ("sandbox.command", ["powershell", "-c", "anything"])])
+        self.assertEqual(config.worth_showing({"candidate": "not a table", "speed": {"steps": [1]}}), [])
+
+    def test_a_text_is_made_safe_to_print(self):
+        self.assertEqual(words.printable("a\x1b[31mred\x07\n\tb" + "\u202e" + "c", 12), "a [31mred b")
+        self.assertEqual(words.printable(["wsl", "-e"]), "['wsl', '-e']")
+
     def test_a_thinking_level_is_replaced_whole_and_the_others_stay(self):
         settings = self.load('[candidate.thinking]\noff = { reasoning_effort = "none" }\nhigh = { reasoning_effort = "high" }\n')
         self.assertEqual(settings["candidate"]["thinking"], {"off": {"reasoning_effort": "none"}, "low": {"reasoning_effort": "low"},

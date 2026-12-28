@@ -109,6 +109,11 @@ def main(arguments: list[str] | None = None) -> int:
         return 2
     words = wording.load(settings["language"] or wording.system_language())
     if trial:
+        file, held = config.read(options.config)
+        if file:  # said before anything runs: a file can name a program to run, or where the key goes
+            print(words["settings_file"].format(path=wording.printable(file)), flush=True)
+            for name, value in config.worth_showing(held):
+                print(words["settings_sets"].format(name=name, value=wording.printable(json.dumps(value, ensure_ascii=False))), flush=True)
         try:
             return run_trial(options.command, trial, settings, words)
         except SettingsError as error:  # a setting the trial cannot use: unknown thinking level, altered data file...

@@ -23,6 +23,8 @@ from typing import Iterator
 from ..ports import Chunk, Refused, Request, SettingsError
 
 TIMEOUT_SECONDS = 3600
+THROUGH_THE_DOOR = (("GET", "/v1/models"), ("POST", "/v1/chat/completions"))  # all a sandbox may ask, compared exactly
+LINKED = ("image_url", "audio_url", "video_url", "file_url")  # parts of a question that a server would go and fetch
 THINKING_FIELDS = ("reasoning_content", "reasoning")  # where a server puts what the model thought, in a piece of answer
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
@@ -33,6 +35,28 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, *_, **__):
         return None
+
+
+def refusal(status: int, message: str) -> tuple[int, str, Iterator[bytes]]:
+    return status, "application/json", iter([json.dumps({"error": {"message": message}}).encode()])
+
+
+def elsewhere(value, depth: int = 0) -> bool:
+    """Does a question name an image, a sound or a file by an address other than its own content (data:)?"""
+    if depth > 20:
+        return True  # nothing honest is nested that deep
+    if isinstance(value, list):
+        return any(elsewhere(item, depth + 1) for item in value)
+    if not isinstance(value, dict):
+        return False
+    for name, item in value.items():
+        if name in LINKED:
+            address = item.get("url") if isinstance(item, dict) else item
+            if not isinstance(address, str) or not address.startswith("data:"):
+                return True
+        elif elsewhere(item, depth + 1):
+            return True
+    return False
 
 
 def thinking_in(line: bytes) -> int:
@@ -77,24 +101,48 @@ class OpenAICompatible:
 
     def forward(self, method: str, path: str, content_type: str, body: bytes,
                 thinking: str | None = None) -> tuple[int, str, Iterator[bytes]]:
-        if not path.startswith("/v1/"):  # the door leads to the API of the model, and to nothing else on that server
-            return 404, "application/json", iter([b'{"error": {"message": "only /v1/ goes through the door"}}'])
-        if method == "POST" and path.split("?")[0].endswith("/chat/completions"):
-            body = self.with_settings(body, thinking)
+        """What a sandbox may ask, and nothing else: the list of models, and a chat question to the model of this
+        candidate. The request is written by programs the model controls, so only its content is kept."""
+        if (method, path) not in THROUGH_THE_DOOR:
+            return refusal(403, "only GET /v1/models and POST /v1/chat/completions go through the door")
+        data = None
+        if method == "POST":
+            try:
+                question = json.loads(body)
+            except (ValueError, RecursionError):
+                question = None
+            if not isinstance(question, dict):
+                return refusal(400, "a chat question is a JSON object")
+            if elsewhere(question):  # the server of the model would fetch that address itself: a way out of the sandbox
+                return refusal(400, "an image is given in the question itself (a data: address), not by a link")
+            data = json.dumps({**question, "model": self.model_name(), **self.level(thinking), **self.extra}).encode()
         try:
-            answer = self.send(path, body if method == "POST" else None, content_type or "application/json")
+            answer = self.send(path, data)
         except Refused as refused:
             return refused.status, "application/json", iter([refused.body.encode()])
-        return answer.status, answer.headers.get("Content-Type") or "application/json", self.watched(iter(lambda: answer.read1(65536), b""))
+        return answer.status, answer.headers.get("Content-Type") or "application/json", self.watched(self.pieces(answer))
+
+    @staticmethod
+    def pieces(answer) -> Iterator[bytes]:
+        """The answer of the server, piece by piece; closing this iterator hangs up on the server."""
+        try:
+            while piece := answer.read1(65536):
+                yield piece
+        finally:
+            answer.close()
 
     def watched(self, pieces: Iterator[bytes]) -> Iterator[bytes]:
         """The pieces of an answer, passed on untouched, while the thinking they carry is counted."""
         waiting = b""
-        for piece in pieces:
-            *lines, waiting = (waiting + piece).split(b"\n")
-            self.thinking_seen += sum(thinking_in(line) for line in lines)
-            yield piece
-        self.thinking_seen += thinking_in(waiting)
+        try:
+            for piece in pieces:
+                *lines, waiting = (waiting + piece).split(b"\n")
+                self.thinking_seen += sum(thinking_in(line) for line in lines)
+                yield piece
+            self.thinking_seen += thinking_in(waiting)
+        finally:
+            if hasattr(pieces, "close"):
+                pieces.close()
 
     def thought(self) -> int:
         return self.thinking_seen
@@ -106,16 +154,6 @@ class OpenAICompatible:
         if thinking not in self.thinking:
             raise SettingsError(f"thinking level '{thinking}' is not in the [candidate.thinking] table")
         return self.thinking[thinking]
-
-    def with_settings(self, body: bytes, thinking: str | None) -> bytes:
-        """A question written by an agent tool, with what the settings of the candidate add to every question."""
-        try:
-            question = json.loads(body)
-        except ValueError:
-            return body
-        if not isinstance(question, dict):
-            return body
-        return json.dumps({**question, **self.level(thinking), **self.extra}).encode()
 
     def send(self, path: str, data: bytes | None, content_type: str = "application/json"):
         headers = {"Content-Type": content_type}

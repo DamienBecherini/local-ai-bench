@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import tasks
 from ..ports import AgentTool, Candidate, Sandbox, SettingsError
 from ..tasks.tools import OFFERS, Work
-from ..words import duration
+from ..words import duration, printable
 
 DEFAULTS = {"data": "fr-1", "thinking": "low", "runs": 1, "only": [], "seconds": 420, "traces": ""}
 NEEDS = ("sandbox", "agent")  # the adapters this trial uses besides the candidate, built from the settings of the same name
@@ -41,9 +41,37 @@ def settings_from(options) -> dict:
     return given
 
 
-def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: AgentTool, settings: dict, model: str) -> tuple[dict, list, str]:
-    """Gives one task once. Returns the result, the criteria with their details (shown, not saved) and
-    what the agent tool printed (kept in a file when asked, never in the result)."""
+class CheckBox:
+    """Where a check runs what the agent wrote: a new sandbox that holds the files the agent left, and nothing
+    of what it started. In the sandbox of the task, a program left running or a setting of the home folder
+    could answer in place of the work (seen in the review: every trial of the browser passed on an empty
+    page). Opened only when a check asks for it."""
+
+    def __init__(self, sandbox: Sandbox, files: dict[str, bytes]):
+        self.sandbox, self.given, self.box = sandbox, files, None
+
+    def opened(self):
+        if self.box is None:
+            self.box = self.sandbox.open()
+            if self.given:
+                self.box.put(self.given)
+        return self.box
+
+    def put(self, *arguments, **named):
+        return self.opened().put(*arguments, **named)
+
+    def run(self, *arguments, **named):
+        return self.opened().run(*arguments, **named)
+
+    def close(self) -> None:
+        if self.box is not None:
+            self.box.close()
+
+
+def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: AgentTool, settings: dict, model: str,
+            keep=lambda trace: None) -> tuple[dict, list]:
+    """Gives one task once. Returns the result and the criteria with their details (shown, not saved).
+    What the agent tool printed is handed to `keep` as soon as it is known, whatever happens next."""
     trouble: list[Exception] = []
 
     def answer(method, path, kind, body):
@@ -59,23 +87,34 @@ def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: Age
         started, thought = time.perf_counter(), candidate.thought()
         outcome = agent.work(box, task.prompt, box.door(answer), model, settings["seconds"])
         seconds = round(time.perf_counter() - started, 1)
+        keep(outcome.trace)
         if trouble:
             raise trouble[0]
         if outcome.problem:
             raise OSError(outcome.problem)
         try:
-            criteria = list(task.check(Work(dict(task.files), box.files(), outcome.reply, box)))
+            left = box.files()
         except Exception as error:  # a result that cannot be read is a failed task, not a breakdown of the bench
-            criteria = [("the result could be checked", False, repr(error))]
+            left, unreadable = None, repr(error)
     finally:
         box.close()
+    if left is None:
+        criteria = [("the result could be read", False, unreadable)]
+    else:
+        checking = CheckBox(sandbox, left)
+        try:
+            criteria = list(task.check(Work(dict(task.files), left, outcome.reply, checking)))
+        except Exception as error:  # the same: what a model left must never stop the trial
+            criteria = [("the result could be checked", False, repr(error))]
+        finally:
+            checking.close()
     if not outcome.finished:
         criteria.append(("finished in time", False, f"stopped at {settings['seconds']} s"))
     result = {"id": task.id, "level": task.level, "done": all(passed is not False for _, passed, _ in criteria),
               "criteria": [{"name": name, "passed": passed} for name, passed, _ in criteria], "seconds": seconds,
               "turns": outcome.turns, "tools": outcome.tools, "tokens_written": outcome.tokens_written, "tokens_read": outcome.tokens_read,
               "thinking_seen": candidate.thought() - thought}  # characters, counted outside the sandbox
-    return result, criteria, outcome.trace
+    return result, criteria
 
 
 def offers(sandbox: Sandbox, needs: set) -> dict:
@@ -105,23 +144,31 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
     for task in skipped:
         say(words["office_skipped"].format(name=task.id, needs=", ".join(need for need in task.needs if not offered[need])))
     planned, results, problem, model = len(chosen) * settings["runs"], [], None, candidate.model_name()
+    def keeper(name: str):
+        def keep(trace: str) -> None:
+            if settings["traces"]:
+                kept = Path(settings["traces"])
+                kept.mkdir(parents=True, exist_ok=True)
+                (kept / f"{name}.txt").write_text(trace, encoding="utf-8", errors="replace", newline="\n")
+        return keep
+
     try:
         for turn in range(1, settings["runs"] + 1):
             for task in chosen:
-                result, criteria, trace = attempt(task, candidate, sandbox, agent, settings, model)
+                result, criteria = attempt(task, candidate, sandbox, agent, settings, model, keeper(f"{task.id}-{turn}"))
                 result["run"] = turn
-                if settings["traces"]:
-                    kept = Path(settings["traces"])
-                    kept.mkdir(parents=True, exist_ok=True)
-                    (kept / f"{task.id}-{turn}.txt").write_text(trace, encoding="utf-8", newline="\n")
                 results.append(result)
                 say(words["office_progress"].format(name=task.id, verdict=words["office_done" if result["done"] else "office_not_done"],
                                                     time=duration(result["seconds"], words), turns=result["turns"]))
                 for name, passed, detail in criteria:
                     if passed is False:
-                        say(words["office_criterion"].format(name=name, detail=" ".join(str(detail).split())[:LONGEST_DETAIL]).rstrip(" :"))
-    except OSError as error:
-        problem = words["office_failed"].format(error=str(error)[:300])
+                        say(words["office_criterion"].format(name=name, detail=printable(detail, LONGEST_DETAIL)).rstrip(" :"))
+    except SettingsError as error:  # a setting that cannot be used: said as such when nothing was measured yet
+        if not results:
+            raise
+        problem = words["office_failed"].format(error=printable(error))
+    except Exception as error:  # whatever stops the trial, what was measured before is kept
+        problem = words["office_failed"].format(error=printable(error if isinstance(error, OSError) else repr(error)))
     return {"settings": {"data": data["id"], "thinking": settings["thinking"], "runs": settings["runs"], "seconds": settings["seconds"],
                          "tasks": [task.id for task in chosen], "skipped": [task.id for task in skipped]},
             "sandbox": {**sandbox.describe(), **{need: found or "none" for need, found in offered.items()}}, "agent": agent.describe(),
@@ -151,7 +198,7 @@ def lines(document: dict, words: dict) -> list[str]:
     out = [words["office_line"].format(done=sum(task["done"] for task in total.values()), given=given, tasks=len(total),
                                        time=duration(statistics.median(result["seconds"] for result in document["results"]), words),
                                        agent=document.get("agent", {}).get("adapter", "?"),
-                                       sandbox=document.get("sandbox", {}).get("adapter", "?"))]
+                                       sandbox=document.get("sandbox", {}).get("tool") or document.get("sandbox", {}).get("adapter", "?"))]
     seen = [result["thinking_seen"] for result in document["results"] if "thinking_seen" in result]
     if seen:
         out.append(words["office_thinking" if any(seen) else "office_no_thinking"].format(

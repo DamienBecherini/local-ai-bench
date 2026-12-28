@@ -56,6 +56,18 @@ class Settings(ServerTest):
             self.assertEqual(code, 2, address)
             self.assertIn("is not an http:// or https:// address", err)
 
+    def test_what_a_settings_file_makes_the_bench_run_or_send_is_said_first(self):
+        """A file received from somebody can name a program this computer will run, or the variable that is sent as a key."""
+        code, out, _, _ = self.with_settings('[candidate]\nkey_env = "SOME_OTHER_SECRET"\n[sandbox]\ncommand = ["powershell", "-c", "x\\u001b[2J"]\n'
+                                             '[speed]\nsteps = [2000]\npause = 0\n')
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        self.assertTrue(lines[0].startswith("Settings read from "))
+        self.assertEqual(lines[1:3], ["  this file sets candidate.key_env = \"SOME_OTHER_SECRET\"",
+                                      "  this file sets sandbox.command = [\"powershell\", \"-c\", \"x\\u001b[2J\"]"])
+        self.assertTrue(lines[3].startswith("Server: "))  # before the first request
+        self.assertNotIn("Settings read from", self.bench("speed", "--steps", "2000")[1])  # no file: nothing to say
+
     def test_an_adapter_is_a_file_of_its_folder(self):
         for name in ("nothing", "os.path", "../openai", ""):
             code, _, err, _ = self.with_settings(f'[candidate]\nadapter = "{name}"\n')

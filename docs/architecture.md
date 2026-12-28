@@ -50,10 +50,11 @@ tests/
 ## The four ports
 
 **Candidate**: the model that takes the bench. `model_name()`, `describe()` (what goes into the result:
-never a key) and `stream(request)`, which yields the answer piece by piece. The adapter does not time
+never a key), `cautions()` (what the person should know before the trial starts: a key about to travel
+unencrypted) and `stream(request)`, which yields the answer piece by piece. The adapter does not time
 anything: `timing.py` does, so that every engine is measured the same way. `forward(...)` passes on a
 question written by an agent tool, and adds what must stay outside the sandbox: the key, and the way
-this server is told to think.
+this server is told to think; `thought()` says how much thinking the answers passed on have carried.
 
 **Sandbox**: where a model that acts is allowed to work. `open()` gives a new, empty work folder;
 files are copied in and read back in memory, a command runs with a time limit, and `door(answer)`
@@ -89,9 +90,16 @@ sandbox, thrown away afterwards:
   ([sandboxes/inside.py](../localbench/sandboxes/inside.py)), which writes each question to its
   standard output. The bench reads it ([door.py](../localbench/door.py)) and hands it to the candidate,
   and to nothing else. The key is added there: it never enters the sandbox.
+- Everything that comes out of the sandbox was written by programs the model controls, and is read
+  as such. The door takes messages of a bounded size and serves a few requests at once; the candidate
+  lets through the list of models and a chat question, rewritten with its own model name and refused
+  when it names an address to fetch. What a command prints and the files it leaves are read up to a
+  fixed size. A file name, an event of the agent tool or a text built to cost minutes to a check
+  fails the task, never the trial.
 - A program then checks what was left ([tasks/](../localbench/tasks/)): which files exist, what they
-  hold, what the agent said. The checks that have to run something written by the model run it in the
-  sandbox too: a corrected calculation with node, a web application in a headless browser driven by
+  hold, what the agent said. The checks that have to run something written by the model run it in a
+  sandbox too, and in a new one, which holds the files the agent left and nothing of what it started:
+  a corrected calculation with node, a web application in a headless browser driven by
   [tasks/drive_browser.py](../localbench/tasks/drive_browser.py), through the debugging pipe of the
   browser and with the standard library only.
 - A task says what it needs from the sandbox besides python3 and node (`"needs": ["browser"]`). The
@@ -125,7 +133,7 @@ messages to `lang/*.json`, material to `data/<trial>/`.
 
 ## The result file
 
-The same envelope for every trial:
+The same envelope for every trial; a trial where the model acts adds `sandbox` and `agent`:
 
 ```json
 {

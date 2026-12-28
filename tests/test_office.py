@@ -1,7 +1,9 @@
 """Tests of the office trial: the tasks and their checks, the trial with a fake sandbox and a fake agent,
 and the OpenCode adapter on what OpenCode prints."""
 import json
+import re
 import tempfile
+import time
 import types
 import unittest
 import unittest.mock
@@ -15,6 +17,8 @@ from localbench.tasks import fr_1
 from localbench.tasks.tools import Work
 from localbench.trials import office
 from tests.fake import FakeServer, ServerTest
+from localbench.ports import SettingsError
+from localbench.tasks import tools
 from tests.fake_office import RIGHT, FakeAgent, FakeBox, FakeSandbox
 
 SET, TASKS = tasks.load("fr-1")
@@ -187,6 +191,41 @@ class TheTrial(ServerTest):
         self.assertIn("Error, stopped here (OpenCode does not start in the sandbox: not found)", err)
         self.assertEqual((list(folder.glob("*.json")), len(self.sandbox.boxes)), ([], 1))
 
+    def test_what_was_measured_is_kept_whatever_stops_the_trial(self):
+        """A container tool that goes away, or a fault of the bench itself, at the second task: the first is saved."""
+        for raised, said in ((SettingsError("the sandbox did not start: gone"), "Error, stopped here (the sandbox did not start: gone)"),
+                             (RecursionError("too deep"), "Error, stopped here (RecursionError('too deep'))")):
+            def does(prompt, box):
+                if BY_PROMPT[prompt].id == "missing-fact":
+                    raise raised
+                return careful(prompt, box)
+
+            code, out, err, folder = self.office(does, "--only", "find-fact,missing-fact")
+            self.assertEqual(code, 1)
+            self.assertIn(said, err)
+            doc = self.result(folder)
+            self.assertEqual(([result["id"] for result in doc["results"]], doc["complete"]), (["find-fact"], False))
+            self.assertTrue(all(box.closed for box in self.sandbox.boxes))
+
+    def test_what_a_model_left_never_reaches_the_terminal_as_it_is(self):
+        """A file name can hold the characters that drive a terminal, or bytes that are no text."""
+        def does(prompt, box):
+            box.work, reply = RIGHT["find-fact"](box.files())
+            box.work["\x1b]0;owned\x07\x1b[2Jnew\udcff.txt"] = b""
+            return reply
+
+        code, out, _, _ = self.office(does, "--only", "find-fact")
+        self.assertEqual(code, 0)
+        self.assertIn("  failed: no file that was not asked for: ]0;owned [2Jnew .txt", out)
+        self.assertNotIn("\x1b", out)
+
+    def test_the_trace_of_the_task_that_stops_the_trial_is_kept(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        kept = Path(temporary.name) / "kept"
+        self.office(careful, "--only", "find-fact", "--traces", str(kept), problem="OpenCode got no answer from the model")
+        self.assertTrue((kept / "find-fact-1.txt").read_text(encoding="utf-8").startswith("what the fake tool printed for: "))
+
     def test_a_model_that_stops_answering_stops_the_trial(self):
         real = openai.OpenAICompatible.send
 
@@ -230,9 +269,21 @@ class TheTrial(ServerTest):
         self.assertIn("web-application: done", out)
         doc = self.result(folder)
         self.assertEqual((doc["settings"]["skipped"], doc["sandbox"]["browser"]), ([], "Chromium 1.0"))
-        self.assertIn(["python3", ".check/drive_browser.py", ".check/scenario.json"], [command for command, _, _ in self.sandbox.commands])
+        self.assertIn(["python3", "-I", ".check/drive_browser.py", ".check/scenario.json"], [command for command, _, _ in self.sandbox.commands])
         _, out, _, _ = self.office(lazy, "--only", "web-application")
         self.assertIn("  failed: 10 trials of the application: failed: three articles added", out)
+
+    def test_what_the_agent_wrote_is_run_in_a_new_sandbox_that_holds_its_files_only(self):
+        """Seen in the review: a program left running by the agent, or a file in its home folder, answered in
+        place of the page. The check gets a sandbox where nothing of the agent runs."""
+        for name, written in (("web-application", "app.js"), ("fix-calculation", "calcul.js")):
+            code, out, _, _ = self.office(careful, "--only", name)
+            self.assertIn(f"{name}: done", out)
+            working, checking = self.sandbox.boxes[-2:]
+            self.assertTrue(working.closed and checking.closed)
+            self.assertEqual({file for file in checking.work if not file.startswith(".check/")}, set(working.work))
+            self.assertIn(written, checking.work)
+            self.assertFalse([file for file in working.work if file.startswith(".check/")])  # nothing was run next to the agent
 
     def test_a_sandbox_is_not_asked_what_it_holds_when_no_task_needs_it(self):
         self.office(careful, "--only", "find-fact")
@@ -286,7 +337,15 @@ class TheTrial(ServerTest):
         self.assertIn("| web-page | 0 / 2 |", out)
         self.assertIn("| **Total** | **2 / 4** |", out)
         self.assertIn("Sandbox: adapter fake, network none.", out)
+        self.assertIn("seconds 420, tasks find-fact web-page.", out)  # an empty list (no task skipped) is not a setting to show
         self.assertIn("  not done: web-page (index.html exists (2/2))", out)
+
+    def test_the_lines_to_share_name_the_container_tool_that_was_used(self):
+        _, _, _, folder = self.office(careful, "--only", "find-fact")
+        doc = self.result(folder)
+        self.assertIn("sandbox: fake", office.lines(doc, words.load("en"))[0])
+        doc["sandbox"] = {"adapter": "docker", "tool": "podman"}
+        self.assertIn("sandbox: podman", office.lines(doc, words.load("en"))[0])
 
     def test_the_report_says_when_the_reference_run_asked_for_another_thinking_level(self):
         _, _, _, folder = self.office(careful, "--only", "find-fact")
@@ -320,7 +379,60 @@ PRINTED = "\n".join([
 ])
 
 
+class ChecksThatAModelCannotStallNorFool(unittest.TestCase):
+    """What the checks read was written by the model: a file built to cost minutes, or to pass without the work."""
+
+    def timed(self, task_name, files):
+        task = next(task for task in TASKS if task.id == task_name)
+        started = time.perf_counter()
+        criteria = checked(task, {**task.files, **files}, "")
+        return time.perf_counter() - started, criteria
+
+    def test_a_page_or_a_text_built_to_stall_the_check_is_read_fast(self):
+        """Each of these took minutes before (the time grew with the square of the length)."""
+        for name, file, content in (("web-page", "index.html", b"<style" * 170_000), ("web-page", "index.html", b"<" * 1_000_000),
+                                    ("web-page", "index.html", b"<script>" * 120_000),
+                                    ("meeting-minutes", "compte-rendu.md", b"1" * 1_000_000), ("meeting-minutes", "compte-rendu.md", b"1 " * 500_000),
+                                    ("web-page", "index.html", b"x" * 50_000_000)):
+            seconds, criteria = self.timed(name, {file: content})
+            self.assertLess(seconds, 5, (name, content[:10]))
+            self.assertIn(False, [passed for _, passed, _ in criteria])
+
+    def test_a_style_or_a_script_is_still_taken_out_of_what_a_page_shows(self):
+        page = "<p>shown</p><style>p { color: red }</style><SCRIPT type='x'>let hidden = '<b>';</SCRIPT><script>a</script><p>too</p>"
+        self.assertEqual(" ".join(re.sub(r"<[^<>]+>", " ", re.sub(fr_1.STYLE_OR_SCRIPT, " ", page, flags=re.I)).split()), "shown too")
+
+    def test_a_row_that_holds_every_value_does_not_pass(self):
+        """Seen in the review: the right value was looked for in any cell, so a row of a thousand cells passed."""
+        task = next(task for task in TASKS if task.id == "sales-from-excel")
+        every = ";".join(f"{value / 100:.2f}" for value in range(0, 400_000, 7))
+        rows = "ville;total\n" + "\n".join(f"{city};{every};{total}" for city, total in fr_1.CITY_TOTALS.items())
+        criteria = checked(task, {**task.files, "ventes-par-ville.csv": rows.encode()}, "")
+        failed = [detail for name, passed, detail in criteria if passed is False]
+        self.assertEqual(len(failed), 1)
+        self.assertIn("a row of ", failed[0])
+
+    def test_a_text_file_is_read_up_to_a_megabyte_and_never_breaks(self):
+        self.assertEqual(len(tools.text(b"a" * 3_000_000)), tools.MOST_TEXT)
+        self.assertEqual(tools.text(b"\xff\xfea\x00b"), "a\ufffd")  # UTF-16 cut in the middle of a letter
+
+
 class TheOpenCodeAdapter(unittest.TestCase):
+    def test_events_written_by_the_model_never_break_the_reading(self):
+        """The model can make the tool print anything, events included: seen in the review, each of these stopped the trial."""
+        hostile = "\n".join([
+            event("step_finish", tokens={"output": "many", "input": [1], "reasoning": None, "cache": "none"}),
+            event("step_finish", tokens="none"), event("step_finish", tokens={"output": 10 ** 30, "input": -5, "cache": {"read": True}}),
+            json.dumps({"type": "step_finish", "part": []}), json.dumps({"type": ["text"], "part": {"text": 5}}),
+            "[" * 100_000, event("text", text={"not": "a text"}), event("step_finish", tokens={"output": 7, "input": 3, "cache": {"read": 2}})])
+        outcome = opencode.read(hostile)
+        self.assertEqual((outcome.turns, outcome.tokens_written, outcome.tokens_read, outcome.reply), (4, 7, 5, "{'not': 'a text'}"))
+        self.assertEqual(len(opencode.read(event("text", text="x" * 1_000_000)).reply), opencode.MOST_REPLY)
+
+    def test_what_opencode_printed_is_cleaned_before_it_is_shown(self):
+        outcome = opencode.create({}).work(self.box("\x1b]0;owned\x07no event\x1b[2J here"), "Do it.", "http://127.0.0.1:8080", "m", 60)
+        self.assertEqual(outcome.problem, "OpenCode got no answer from the model: ]0;owned no event [2J here")
+
     def box(self, printed=PRINTED, code=0, version=(0, "1.19.6\n")):
         return FakeBox(FakeSandbox(lambda box, command: version if "--version" in command else (code, printed)))
 

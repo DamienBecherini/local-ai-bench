@@ -62,7 +62,7 @@ python3 bench.py vision --url http://127.0.0.1:8080 --engine "nom et version de 
 python3 bench.py report
 ```
 
-Chaque épreuve dure quelques minutes. Les ventilateurs se mettent en route : c'est normal. Une épreuve
+Ces deux épreuves durent quelques minutes chacune. Les ventilateurs se mettent en route : c'est normal. Une épreuve
 affiche quelques lignes à partager et les enregistre dans le dossier `my-results`, avec un fichier
 `.json` qui contient les mêmes chiffres.
 
@@ -79,19 +79,29 @@ docker build -t local-ai-bench-office --build-arg BROWSER=chromium sandbox
 La construction est le seul moment où quelque chose est téléchargé (une Debian avec Node, Python et
 l'outil d'agent OpenCode, puis Chromium : environ 1,8 Go sur le disque). Sans
 `--build-arg BROWSER=chromium`, l'image fait environ 1 Go et la seule tâche qui demande un navigateur
-web est sautée. Ensuite :
+web est sautée.
 
-```
-python bench.py office --url http://127.0.0.1:8080 --engine "nom et version de ce qui sert votre modèle"
-```
-
-Avec Podman, ou avec Docker installé dans WSL alors que le banc tourne sous Windows, dites dans
-`bench.toml` comment s'appelle l'outil de conteneurs :
+Quand l'outil de conteneurs ne s'appelle pas `docker` là où tourne le banc, deux choses changent. La
+commande de construction : `podman build` et les mêmes arguments avec Podman ; `wsl -e docker build`
+et les mêmes arguments quand Docker est installé dans WSL et que le banc tourne sous Windows. Et il
+faut le dire au banc, dans un fichier nommé `bench.toml` que vous créez dans le dossier du banc :
 
 ```toml
 [sandbox]
 command = ["podman"]            # ou ["wsl", "-e", "docker"]
 ```
+
+Ensuite :
+
+```
+python bench.py office --url http://127.0.0.1:8080 --engine "nom et version de ce qui sert votre modèle"
+```
+
+Comptez un quart d'heure à une demi-heure pour les 24 tâches, davantage avec un modèle lent. Le modèle
+et son serveur doivent gérer les appels d'outils. L'outil d'agent est réglé pour un modèle qui a une
+fenêtre de contexte de 65 536 jetons et qui lit les images : si ce n'est pas le vôtre, changez
+`context` et `images` dans la table `[agent]` ([bench.example.toml](bench.example.toml) montre tous
+les réglages). Je l'ai fait tourner avec Docker et avec Podman (sans root), tous deux dans WSL.
 
 ## Les épreuves
 
@@ -197,8 +207,8 @@ manuel et son annexe, compléter une petite application web… Elles sont dans
 Ici le modèle ne répond pas à une question : il travaille. Un outil d'agent
 ([OpenCode](https://opencode.ai), version 1.19.6) lui permet de lire les fichiers, d'en écrire
 d'autres et de lancer des commandes, pendant sept minutes au plus par tâche. Un programme vérifie
-ensuite ce qui reste dans le dossier : les valeurs attendues dans le fichier attendu, les autres
-fichiers intacts, rien qui traîne. Pour l'application web, la page est ouverte dans un navigateur à
+ensuite ce qui reste dans le dossier, et pour certaines tâches le dernier message de l'agent : les
+valeurs attendues dans le fichier attendu, les autres fichiers intacts, rien qui traîne. Pour l'application web, la page est ouverte dans un navigateur à
 l'intérieur du bac à sable et utilisée comme le ferait une personne. Aucun modèle juge n'intervient.
 Une tâche est réussie quand tous ses critères passent.
 
@@ -212,7 +222,13 @@ atteint. Chaque tâche reçoit donc un conteneur neuf, sans réseau, sans aucun 
 ordinateur, sans droit d'administrateur et avec un système en lecture seule ; les fichiers de la
 tâche y sont copiés, et le résultat en est recopié. La seule sortie est une porte qui mène à votre
 modèle et nulle part ailleurs, et votre clé, si vous en avez une, est ajoutée hors du bac à sable :
-l'outil d'agent ne la voit jamais. Le résultat dit quel bac à sable a servi.
+l'outil d'agent ne la voit jamais. Ce qui passe par cette porte est contrôlé au passage : une question
+de chat au modèle que vous avez nommé, sans adresse que le serveur irait chercher, et rien d'autre. Ce
+qu'un programme affiche dans le bac à sable n'est gardé nulle part par l'outil de conteneurs, et le
+banc cesse de le lire au-delà d'une taille fixée. Quand un contrôle doit exécuter ce que le modèle a
+écrit (un calcul corrigé, l'application web), il le fait dans un autre conteneur neuf, qui contient
+les fichiers laissés par le modèle et rien de ce qu'il a lancé. Le résultat dit quel bac à sable a
+servi.
 
 `--only find-fact,sort-files` ne joue que certaines tâches ; `--runs 3` joue chaque tâche trois fois,
 parce qu'un même modèle ne réussit pas à chaque fois. `--traces mes-traces` garde, dans un dossier de
@@ -273,7 +289,8 @@ votre serveur nomme le modèle par le chemin de son fichier, seul le nom du fich
 vous tapez dans `--engine` et `--note` est écrit tel quel. Le résultat de vision contient aussi les
 réponses du modèle, sur les documents inventés seulement ; le résultat de vitesse ne contient aucune
 réponse. Le résultat d'office ne contient que des scores : pour chaque tâche les critères, passés ou
-non, la durée, le nombre de tours, d'appels d'outils et de jetons ; rien de ce que le modèle a écrit.
+non, la durée, le nombre de tours, d'appels d'outils, de jetons et de caractères de réflexion ; rien
+de ce que le modèle a écrit.
 
 ## Réglages
 
@@ -297,12 +314,18 @@ Tout peut aussi s'écrire dans un fichier : copiez [bench.example.toml](bench.ex
 **Un serveur qui demande une clé** : mettez la clé dans la variable d'environnement `BENCH_API_KEY`
 (ou nommez une autre variable avec `key_env`). La clé n'est jamais écrite dans un résultat. Elle est
 envoyée à l'adresse que vous donnez et nulle part ailleurs ; si cette adresse est sur un autre
-ordinateur et commence par `http://`, la clé voyage en clair, et le banc vous le dit. Un `bench.toml`
-dit où part votre clé : écrivez le vôtre, ne lancez pas le banc avec celui qu'on vous a donné.
+ordinateur et commence par `http://`, la clé voyage en clair, et le banc vous le dit.
+
+**Un `bench.toml` ne contient pas que des nombres.** Il peut nommer le programme que votre ordinateur
+lance comme outil de conteneurs (`command` dans `[sandbox]`), l'adresse où partent vos questions, et
+la variable d'environnement dont le contenu y est envoyé comme clé (`key_env`). Écrivez le vôtre, et
+ne lancez pas le banc avec un fichier qu'on vous a donné sans l'avoir lu. Au début d'une épreuve, le
+banc affiche le fichier qu'il a lu et ce que ce fichier règle parmi ces points.
 
 **Un moteur qui coupe la réflexion autrement.** Une épreuve demande un niveau de réflexion par son
 nom ; la table `[candidate.thinking]` dit quels champs ce niveau ajoute à la requête. Les valeurs par
-défaut sont celles que j'ai essayées, avec PolyStrata seulement. Si votre moteur les ignore, « sans
+défaut sont celles que j'ai essayées, avec PolyStrata seulement (`high` : sur une étape d'une tâche,
+pas dans une épreuve entière). Si votre moteur les ignore, « sans
 réflexion » et « réflexion courte » donnent à peu près les mêmes durées : regardez-le avant de
 comparer. Un autre moteur, c'est quelques lignes de réglages, pas un changement dans le code :
 
@@ -331,9 +354,11 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 
 ## Limites
 
-- Je l'ai essayé avec un seul moteur, PolyStrata, et un seul modèle. Tout serveur qui parle l'API de
-  chat d'OpenAI en flux devrait convenir (llama.cpp, Ollama, LM Studio…), mais je ne les ai pas
-  essayés : dites-le-moi.
+- Je l'ai essayé avec un seul moteur, PolyStrata, et un seul modèle. `speed` et `vision` ont aussi
+  tourné une fois sur llama.cpp (version b12167), avec un petit modèle de vision qui ne réfléchit
+  pas : les niveaux de réflexion n'y ont pas été essayés. Tout autre serveur qui parle l'API de chat
+  d'OpenAI en flux devrait convenir (Ollama, LM Studio…), mais je ne les ai pas essayés :
+  dites-le-moi.
 - macOS : écrit sans Mac pour l'essayer. Linux : lancé dans WSL seulement. Les cartes graphiques
   autres que NVIDIA sont lues dans le système (registre de Windows, `/sys` sous Linux,
   `system_profiler` sous macOS) et je n'ai pu en essayer aucune : vérifiez avec
@@ -357,8 +382,9 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   avec un handicap qui n'a rien à voir avec ses yeux.
 - `office` mesure un modèle avec son outil d'agent : le même modèle piloté par un autre outil, ou par
   une autre version d'OpenCode, ne travaille pas de la même façon. J'ai essayé un seul outil,
-  OpenCode 1.19.6, avec Docker dans WSL et le banc sous Windows ou dans WSL. Podman, Docker Desktop et
-  macOS : pas essayés.
+  OpenCode 1.19.6, avec Docker dans WSL et le banc sous Windows ou dans WSL. Avec Podman 4.9 sans
+  root, dans WSL : les tests du bac à sable et quatre tâches, pas un passage entier. Docker Desktop
+  et macOS : pas essayés.
 - `office` vérifie par programme ce qui peut l'être : les bonnes valeurs dans le bon fichier, rien
   d'abîmé. Elle ne voit pas si une lettre se lit bien ni si une page web est belle. Les demandes et
   les fichiers sont en français. Vingt-quatre tâches font un petit échantillon, et une tâche réussie
@@ -366,7 +392,14 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 - Le bac à sable est un conteneur : il partage le noyau du système sur lequel il tourne, ce qui est
   une barrière sérieuse et pas une barrière absolue. Ce que j'ai vérifié de l'intérieur : aucune
   interface réseau en dehors de la locale, aucune réponse d'Internet par adresse ni par nom, aucune
-  écriture hors des dossiers de travail. Gardez votre outil de conteneurs à jour.
+  écriture dans le système : ce qu'un programme écrit va dans des dossiers tenus en mémoire (les
+  dossiers de travail, `/dev/shm`) et disparaît avec le conteneur. Gardez votre outil de conteneurs à
+  jour.
+- `office` mesure un modèle qui essaie de faire le travail, pas un modèle qui essaie de tricher. Les
+  tâches et leurs contrôles sont publics : un modèle entraîné sur ce dépôt pourrait connaître les
+  valeurs attendues. Les nombres de tours, d'appels d'outils et de jetons sont ce que l'outil d'agent
+  dit de lui-même ; la durée et les caractères de réflexion sont comptés par le banc, hors du bac à
+  sable.
 - Ce qui tourne à côté sur l'ordinateur change le résultat : dites-le avec `--note`.
 - Un ordinateur qui se met en veille pendant une épreuve la fige : sur mon portable, laissé seul,
   onze minutes sont passées ainsi entre deux tâches. Le banc demande donc au système de rester
@@ -385,7 +418,7 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 python -m unittest
 ```
 
-Plus de 100 tests, contre un faux serveur, un faux bac à sable et un faux outil d'agent : ni modèle,
+Plus de 140 tests, contre un faux serveur, un faux bac à sable et un faux outil d'agent : ni modèle,
 ni carte graphique, ni conteneur. L'un d'eux compare ce qu'envoie l'épreuve de vitesse à des valeurs
 figées depuis la version 0.1.0, celle de la mesure de référence. Les tests du vrai conteneur sont
 sautés tant que vous ne nommez pas votre outil de conteneurs et votre image :

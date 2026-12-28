@@ -1,6 +1,10 @@
 # Settings of local-ai-bench. This file is optional: copy it to bench.toml, in the folder you run bench.py from, and keep
 # only what you change. What is written here is what the bench does without any file.
 # Order of priority: the command line, then bench.toml, then these defaults.
+#
+# A settings file is not only numbers. It can name a program your computer will run ([sandbox] command), the
+# address your questions go to ([candidate] url) and the variable whose content is sent there as a key
+# ([candidate] key_env). Read a file you were given before you run the bench with it.
 
 language = ""            # "en" or "fr"; empty: the language of your system
 output = "my-results"    # folder of the result files

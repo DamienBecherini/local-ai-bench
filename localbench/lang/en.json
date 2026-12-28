@@ -12,6 +12,8 @@
  "no_server": "No answer from {url}. Is the model started? ({error})",
  "no_model": "The server lists no model: give one with --model.",
  "bad_settings": "Settings: {error}",
+ "settings_file": "Settings read from {path}",
+ "settings_sets": "  this file sets {name} = {value}",
  "key_in_clear": "Warning: this address is on another computer and starts with http://, so your key travels unencrypted. Use an https:// address when the server is not on your own network.",
  "share": "Lines to share:",
  "saved": "Saved: {path}",

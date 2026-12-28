@@ -78,7 +78,7 @@ def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> li
         start = results.state_at_start(doc["machine"], words)
         if start:
             out.append(words["at_start"].format(details=", ".join(start)))
-        out.append(words["settings"].format(details=", ".join(f"{name} {setting(value)}" for name, value in doc["settings"].items())))
+        out.append(words["settings"].format(details=", ".join(f"{name} {setting(value)}" for name, value in doc["settings"].items() if value != [])))
         if not doc.get("judge"):
             out.append(words["judge_none"])
         for kind in ("agent", "sandbox"):  # where the model was allowed to act, and through which tool

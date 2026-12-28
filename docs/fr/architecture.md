@@ -54,10 +54,12 @@ Le code, ses noms et ses commentaires sont en anglais.
 ## Les quatre ports
 
 **Candidat** (`Candidate`) : le modèle qui passe le banc. `model_name()`, `describe()` (ce qui va
-dans le résultat : jamais une clé) et `stream(request)`, qui rend la réponse morceau par morceau.
+dans le résultat : jamais une clé), `cautions()` (ce que la personne doit savoir avant l'épreuve : une
+clé qui va voyager en clair) et `stream(request)`, qui rend la réponse morceau par morceau.
 L'adaptateur ne chronomètre rien : c'est `timing.py` qui le fait, pour que tous les moteurs soient
 mesurés de la même façon. `forward(...)` transmet une question écrite par un outil d'agent, et y
-ajoute ce qui doit rester hors du bac à sable : la clé, et la façon de dire à ce serveur de réfléchir.
+ajoute ce qui doit rester hors du bac à sable : la clé, et la façon de dire à ce serveur de réfléchir ;
+`thought()` dit combien de réflexion les réponses transmises ont portée.
 
 **Bac à sable** (`Sandbox`) : l'endroit où un modèle qui agit a le droit de travailler. `open()` donne
 un dossier de travail neuf et vide ; les fichiers y sont copiés puis relus en mémoire, une commande
@@ -94,9 +96,17 @@ chaque tâche reçoit un bac à sable neuf, jeté ensuite.
   ([sandboxes/inside.py](../../localbench/sandboxes/inside.py)), qui écrit chaque question sur sa
   sortie standard. Le banc la lit ([door.py](../../localbench/door.py)) et la donne au candidat, et à
   rien d'autre. La clé est ajoutée là : elle n'entre jamais dans le bac à sable.
+- Tout ce qui sort du bac à sable a été écrit par des programmes que le modèle commande, et se lit
+  comme tel. La porte prend des messages de taille bornée et sert quelques requêtes à la fois ; le
+  candidat laisse passer la liste des modèles et une question de chat, réécrite avec son propre nom
+  de modèle et refusée quand elle nomme une adresse à aller chercher. Ce qu'une commande affiche et
+  les fichiers qu'elle laisse sont lus jusqu'à une taille fixée. Un nom de fichier, un événement de
+  l'outil d'agent ou un texte construit pour coûter des minutes à un contrôle font échouer la tâche,
+  jamais l'épreuve.
 - Un programme contrôle ensuite ce qui reste ([tasks/](../../localbench/tasks/)) : quels fichiers
   existent, ce qu'ils contiennent, ce que l'agent a dit. Les contrôles qui doivent exécuter quelque
-  chose d'écrit par le modèle l'exécutent eux aussi dans le bac à sable : un calcul corrigé avec node,
+  chose d'écrit par le modèle l'exécutent eux aussi dans un bac à sable, et dans un neuf, qui contient
+  les fichiers laissés par l'agent et rien de ce qu'il a lancé : un calcul corrigé avec node,
   une application web dans un navigateur sans écran, piloté par
   [tasks/drive_browser.py](../../localbench/tasks/drive_browser.py) par le tube de débogage du
   navigateur, avec la bibliothèque standard seulement.
@@ -132,7 +142,7 @@ Un fichier dans `localbench/trials/` ; son nom devient une commande. Il expose `
 
 ## Le fichier de résultat
 
-La même enveloppe pour toutes les épreuves :
+La même enveloppe pour toutes les épreuves ; une épreuve où le modèle agit ajoute `sandbox` et `agent` :
 
 ```json
 {

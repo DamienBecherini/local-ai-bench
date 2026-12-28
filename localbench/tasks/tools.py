@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 Criterion = tuple[str, "bool | None", str]  # name, passed (None: a bonus that was not earned), detail
+MOST_TEXT = 2 ** 20  # bytes of a text file that a check reads
+MOST_COLUMNS = 12  # cells in a row of a table that a check reads: the widest table asked for has 5 columns
 
 
 @dataclass
@@ -27,9 +29,11 @@ class Work:
 
 
 def text(content: bytes) -> str:
-    """A text file as an office program may have saved it: UTF-8 with or without mark, UTF-16, or Windows-1252."""
+    """A text file as an office program may have saved it: UTF-8 with or without mark, UTF-16, or Windows-1252.
+    Only its first megabyte is read: no task asks for a longer text, and a check must not spend minutes on one."""
+    content = content[:MOST_TEXT]
     if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        read = content.decode("utf-16")
+        read = content.decode("utf-16", "replace")
     else:
         try:
             read = content.decode("utf-8-sig")
@@ -85,12 +89,15 @@ def table(content: bytes) -> list[list[str]]:
 
 DRIVER = Path(__file__).with_name("drive_browser.py")
 CHECK_FOLDER = ".check"  # what a check adds to the sandbox, after the work of the agent was read
+# How a program of a check is started: -I, so that it loads nothing the agent may have left next to it or in
+# its home folder (a file named json.py would otherwise be loaded in place of the real one).
+PYTHON = ["python3", "-I"]
 
 
 def browser(box) -> str:
     """How the browser of a sandbox names itself ("Chromium 156..."), or "" when it has none."""
     box.put({f"{CHECK_FOLDER}/{DRIVER.name}": DRIVER.read_bytes()})
-    code, printed = box.run(["python3", f"{CHECK_FOLDER}/{DRIVER.name}", "--version"], 30)
+    code, printed = box.run(PYTHON + [f"{CHECK_FOLDER}/{DRIVER.name}", "--version"], 30)
     return " ".join(printed.split())[:60] if code == 0 else ""
 
 
@@ -98,7 +105,7 @@ def play_in_browser(box, scenario: dict) -> dict:
     """Opens a page of the work folder in the browser of the sandbox and plays a scenario (see
     drive_browser.py). Returns {step name: True, False, or the text of an error}."""
     box.put({f"{CHECK_FOLDER}/{DRIVER.name}": DRIVER.read_bytes(), f"{CHECK_FOLDER}/scenario.json": json.dumps(scenario).encode("utf-8")})
-    _, printed = box.run(["python3", f"{CHECK_FOLDER}/{DRIVER.name}", f"{CHECK_FOLDER}/scenario.json"], 120)
+    _, printed = box.run(PYTHON + [f"{CHECK_FOLDER}/{DRIVER.name}", f"{CHECK_FOLDER}/scenario.json"], 120)
     try:
         played = json.loads(printed.strip().splitlines()[-1])
     except (ValueError, IndexError):

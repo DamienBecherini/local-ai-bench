@@ -39,12 +39,12 @@ def no_agent_installed(box, command):
     sandbox has one) plays the scenario of a check on the page as it is written, nothing else exists."""
     if command[0] == "node":
         return 0, RIGHT_TOTALS if box.work.get("calcul.js") == FIXED else "[220,240,null]"
-    if command[:2] == ["python3", ".check/drive_browser.py"]:
+    if command[:3] == ["python3", "-I", ".check/drive_browser.py"]:
         if not box.sandbox.browser:
-            return (1, "") if command[2] == "--version" else (0, json.dumps({"browser": None, "results": {}}))
-        if command[2] == "--version":
+            return (1, "") if command[3] == "--version" else (0, json.dumps({"browser": None, "results": {}}))
+        if command[3] == "--version":
             return 0, box.sandbox.browser + "\n"
-        steps = [step["name"] for step in json.loads(box.work[command[2]])["steps"] if "name" in step]
+        steps = [step["name"] for step in json.loads(box.work[command[3]])["steps"] if "name" in step]
         return 0, json.dumps({"browser": "fake", "results": {name: box.work.get("app.js") == FIXED for name in steps}})
     return 127, "not found"
 

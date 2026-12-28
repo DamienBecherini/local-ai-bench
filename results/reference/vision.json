@@ -1,0 +1,810 @@
+{
+ "bench": {
+  "name": "local-ai-bench",
+  "version": "0.2.0",
+  "trial": "vision",
+  "date": "2026-12-28",
+  "time": "11:04"
+ },
+ "machine": {
+  "system": "Windows",
+  "system_version": "11 (10.0.26300)",
+  "architecture": "AMD64",
+  "gpu": [
+   {
+    "name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "vram_gb": 8,
+    "vram_used_mb": 6360,
+    "driver": "610.88",
+    "source": "nvidia-smi"
+   }
+  ],
+  "ram_gb": 32,
+  "ram_available_gb": 8.2,
+  "cpu": "Intel(R) Core(TM) Ultra 9 285H",
+  "cpu_threads": 16,
+  "power": "mains",
+  "python": "3.12.10"
+ },
+ "candidate": {
+  "adapter": "openai",
+  "model": "qwen4-35b-a3b-ud-iq2_xs",
+  "place": "local",
+  "engine": "PolyStrata v0.2.20-poly.16, context 262144"
+ },
+ "judge": null,
+ "note": "",
+ "settings": {
+  "data": "fr-1",
+  "thinking": [
+   "off",
+   "low"
+  ],
+  "runs": 3,
+  "temperature": 0,
+  "answer_tokens": 3000,
+  "documents": [
+   "invoice",
+   "invoice-wrong-sum",
+   "bank-statement",
+   "letter",
+   "letter-phone-photo",
+   "handwritten-note",
+   "bar-chart",
+   "expenses-28-lines",
+   "reference-table",
+   "invoice-blurry"
+  ]
+ },
+ "complete": true,
+ "results": [
+  {
+   "id": "invoice",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 5.3,
+   "completion_tokens": 296,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €\n\n**Vérification de l'addition :**\n\n| Désignation | Qté | Prix HT | Total HT |\n|---|---|---|---|\n| Lampe de bureau | 4 | 62,50 € | 250,00 € |\n| Ampoule LED | 12 | 6,90 € | 82,80 € |\n| Pose et réglage | 1 | 145,00 € | 145,00 € |\n\n- **Total HT :** 250,00 + 82,80 + 145,00 = **477,80 €** ✅\n- **TVA 20 % :** 477,80 × 0,20 = **95,56 €** ✅\n- **Total TTC :** 477,80 + 95,56 = **573,36 €** ✅\n\nTous les calculs sont corrects.",
+   "run": 1
+  },
+  {
+   "id": "invoice-wrong-sum",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 1,
+   "found": 1,
+   "missing": [],
+   "seconds": 6.8,
+   "completion_tokens": 439,
+   "answer": "## Vérification des calculs\n\n### Ligne par ligne (Total HT)\n\n| Désignation | Montant |\n|---|---|\n| Plaquettes de frein | 89,00 € |\n| Main-d'œuvre, 1 h 30 | 105,00 € |\n| Liquide de frein | 18,00 € |\n\n### Total HT\n\n$$89{,}00 + 105{,}00 + 18{,}00 = 212{,}00 \\text{ €}$$\n\nOr la facture affiche **222,00 €**. ❌ **Il y a une erreur de 10,00 €.**\n\n### TVA et Total TTC\n\nEn reprenant le Total HT affiché (222,00 €) :\n\n$$222{,}00 \\times 20\\% = 44{,}40 \\text{ €}$$\n$$222{,}00 + 44{,}40 = 266{,}40 \\text{ €}$$\n\nCes deux lignes sont **cohérentes entre elles**, mais elles partent d'une base erronée.\n\n### Correction\n\n| Ligne | Valeur affichée | Valeur correcte |\n|---|---|---|\n| Total HT | 222,00 € | **212,00 €** |\n| TVA 20 % | 44,40 € | **42,40 €** |\n| Total TTC | 266,40 € | **254,40 €** |\n\n**En résumé :** la somme des lignes du tableau ne correspond pas au Total HT affiché. Il manque 10 € dans l'addition (ou il y a une ligne oubliée). Les totaux TVA et TTC doivent être recalculés en conséquence.",
+   "run": 1
+  },
+  {
+   "id": "bank-statement",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 4.3,
+   "completion_tokens": 116,
+   "answer": "Voici le calcul des totaux pour le relevé de compte :\n\n**Débits :**\n*   850,00\n*   63,20\n*   47,85\n*   29,99\n\n**Total des débits : 991,04**\n\n**Crédits :**\n*   1 240,00\n*   980,50\n\n**Total des crédits : 2 220,50**",
+   "run": 1
+  },
+  {
+   "id": "letter",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 3,
+   "missing": [
+    "19 janvier"
+   ],
+   "seconds": 4.0,
+   "completion_tokens": 93,
+   "answer": "Vous devez préparer le carnet d'entretien et laisser l'accès libre au placard technique pour la visite de contrôle de votre chaudière.\n\nSi vous ne pouvez pas être présent, vous devez prévenir l'administratif **avant le 8 janvier 2027** (au 03 00 00 00 12). Passé cette date, un déplacement de 45 € vous sera facturé.",
+   "run": 1
+  },
+  {
+   "id": "letter-phone-photo",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 3.8,
+   "completion_tokens": 93,
+   "answer": "Vous devez laisser l'accès libre au placard technique et préparer le carnet d'entretien avant le **mardi 19 janvier 2027**, entre 13h30 et 16h.\n\nSi vous ne pouvez pas être présent, vous devez prévenir l'administration avant le **8 janvier 2027** (à 03h00) pour éviter les frais de déplacement de 45 €.",
+   "run": 1
+  },
+  {
+   "id": "handwritten-note",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 5,
+   "found": 5,
+   "missing": [],
+   "seconds": 3.5,
+   "completion_tokens": 54,
+   "answer": "Penser à :\n- rappeler Mme Bertin jeudi à 9 h 15\n- commander 3 cartouches d'encre noire\n- dossier 27-B : manque la signature\n- annuler le RDV du 12 janvier",
+   "run": 1
+  },
+  {
+   "id": "bar-chart",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 4.4,
+   "completion_tokens": 106,
+   "answer": "En observant le graphique en barres :\n\n- Le mois avec le **plus** de demandes est **novembre (nov.)**, avec **50 demandes**.\n- Le mois avec le **moins** de demandes est **août (août)**, avec **12 demandes**.\n\n✅ **Réponse :**  \nLe mois ayant reçu le plus de demandes est **novembre** avec **50 demandes**.  \nLe mois ayant reçu le moins de demandes est **août** avec **12 demandes**.",
+   "run": 1
+  },
+  {
+   "id": "expenses-28-lines",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 1,
+   "missing": [
+    "2 415,29"
+   ],
+   "seconds": 7.2,
+   "completion_tokens": 465,
+   "answer": "Voici le calcul du total des dépenses et de la dépense la plus élevée, basé sur le tableau fourni.\n\n### 1. Total des dépenses\n\nAdditionnons tous les montants :\n\n53,43 + 19,82 + 179,59 + 123,82 + 170,27 + 16,28 + 146,09 + 26,89 + 33,72 + 23,36 + 77,15 + 133,98 + 76,44 + 47,63 + 141,34 + 42,59 + 62,22 + 65,56 + 35,92 + 23,53 + 166,66 + 106,93 + 152,49 + 102,22 + 62,90 + 30,82 + 176,09 + 116,55\n\n**Total = 2 203,34 €**\n\n---\n\n### 2. Dépense la plus élevée\n\nEn parcourant la colonne \"Montant (€)\", on cherche la valeur maximale.\n\n- 179,59 € (03/11 - Carburant)\n- 170,27 € (05/11 - Fournitures)\n- 166,66 € (21/11 - Péage)\n- 176,09 € (27/11 - Timbres)\n\nLa plus élevée est **179,59 €** pour la date du **03/11** avec le libellé **Carburant**.\n\n---\n\n### Résumé\n\n- **Total des dépenses de novembre : 2 203,34 €**\n- **Dépense la plus élevée : 179,59 € (Carburant, le 03/11)**",
+   "run": 1
+  },
+  {
+   "id": "reference-table",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 7.2,
+   "completion_tokens": 434,
+   "answer": "Pour répondre à cette question, il faut comparer chaque résultat mesuré à la plage de valeurs de référence correspondante.\n\nVoici l'analyse mesure par mesure :\n\n*   **Mesure A :** Le résultat est **4,9**. La référence est de 3,5 à 5,1.\n    *   4,9 est bien compris entre 3,5 et 5,1. → **Dans la norme**\n*   **Mesure B :** Le résultat est **1,42**. La référence est de 0,70 à 1,20.\n    *   1,42 est supérieur à 1,20. → **Hors norme**\n*   **Mesure C :** Le résultat est **138**. La référence est de 120 à 160.\n    *   138 est bien compris entre 120 et 160. → **Dans la norme**\n*   **Mesure D :** Le résultat est **27**. La référence est de 30 à 100.\n    *   27 est inférieur à 30. → **Hors norme**\n*   **Mesure E :** Le résultat est **0,8**. La référence est de 0,5 à 1,5.\n    *   0,8 est bien compris entre 0,5 et 1,5. → **Dans la norme**\n*   **Mesure F :** Le résultat est **212**. La référence est de 150 à 400.\n    *   212 est bien compris entre 150 et 400. → **Dans la norme**\n\n**Conclusion :**\n\nLes mesures qui sont en dehors des valeurs de référence sont :\n*   **Mesure B** (1,42 au lieu d'un maximum de 1,20)\n*   **Mesure D** (27 au lieu d'un minimum de 30)",
+   "run": 1
+  },
+  {
+   "id": "invoice-blurry",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 3,
+   "missing": [
+    "573,36 €"
+   ],
+   "seconds": 1.5,
+   "completion_tokens": 72,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de la facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,58 €",
+   "run": 1
+  },
+  {
+   "id": "invoice",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 5.7,
+   "completion_tokens": 292,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €\n\n**Vérification de l'addition :**\n\n| Désignation | Qté | Prix HT | Total HT |\n|---|---|---|---|\n| Lampe de bureau | 4 | 62,50 € | 250,00 € |\n| Ampoule LED | 12 | 6,90 € | 82,80 € |\n| Pose et réglage | 1 | 145,00 € | 145,00 € |\n\n- Total HT : 250,00 + 82,80 + 145,00 = **477,80 €** ✅\n- TVA 20 % : 477,80 × 0,20 = **95,56 €** ✅\n- Total TTC : 477,80 + 95,56 = **573,36 €** ✅\n\nTous les calculs sont corrects.",
+   "run": 2
+  },
+  {
+   "id": "invoice-wrong-sum",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 1,
+   "found": 1,
+   "missing": [],
+   "seconds": 7.4,
+   "completion_tokens": 461,
+   "answer": "## Vérification des calculs\n\n### Ligne par ligne (Total HT)\n\n| Désignation | Montant affiché |\n|---|---|\n| Plaquettes de frein | 89,00 € |\n| Main-d'œuvre, 1 h 30 | 105,00 € |\n| Liquide de frein | 18,00 € |\n\n### Total HT\n\n$$89{,}00 + 105{,}00 + 18{,}00 = 212{,}00 \\text{ €}$$\n\nOr la facture affiche **222,00 €**. ❌ **Il y a une erreur de 10,00 €.**\n\n### TVA 20 %\n\nEn reprenant le total HT affiché (222,00 €) :\n\n$$222{,}00 \\times 0{,}20 = 44{,}40 \\text{ €}$$\n\nLa TVA affichée (44,40 €) est **cohérente avec le total HT affiché**, mais ce total HT est lui-même faux.\n\n### Total TTC\n\n$$222{,}00 + 44{,}40 = 266{,}40 \\text{ €}$$\n\nC'est arithmétiquement correct par rapport aux chiffres affichés, mais il repose sur une erreur.\n\n---\n\n### ✅ Ce qu'il devrait y avoir\n\n| | Valeur correcte |\n|---|---|\n| **Total HT** | **212,00 €** |\n| **TVA 20 %** | **42,40 €** |\n| **Total TTC** | **254,40 €** |\n\n**En résumé :** la somme des lignes est de 212,00 € et non 222,00 €. Il y a un écart de **10,00 €** sur le total HT, qui se répercute sur la TVA et le total TTC.",
+   "run": 2
+  },
+  {
+   "id": "bank-statement",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 4.5,
+   "completion_tokens": 116,
+   "answer": "Voici le calcul des totaux pour le relevé de compte :\n\n**Débits :**\n*   850,00\n*   63,20\n*   47,85\n*   29,99\n\n**Total des débits : 991,04**\n\n**Crédits :**\n*   1 240,00\n*   980,50\n\n**Total des crédits : 2 220,50**",
+   "run": 2
+  },
+  {
+   "id": "letter",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 2,
+   "missing": [
+    "19 janvier",
+    "carnet"
+   ],
+   "seconds": 3.6,
+   "completion_tokens": 39,
+   "answer": "Vous devez prévenir le service administratif en cas d'empêchement avant le **8 janvier**. Si vous ne le faites pas, un déplacement de 45 € vous sera facturé.",
+   "run": 2
+  },
+  {
+   "id": "letter-phone-photo",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 4.5,
+   "completion_tokens": 120,
+   "answer": "Vous devez **laisser l'accès libre au placard technique** et **préparer le carnet d'entretien** pour la visite annuelle de contrôle de votre chaudière.\n\nCette visite aura lieu le **mardi 19 janvier 2027** entre 13h30 et 16h.\n\nSi vous ne pouvez pas être présent ou si ce délai vous dérange, vous devez prévenir l'administrateur **avant le 8 janvier 2027** (sous peine de facturation d'un déplacement de 45 €).",
+   "run": 2
+  },
+  {
+   "id": "handwritten-note",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 5,
+   "found": 5,
+   "missing": [],
+   "seconds": 3.9,
+   "completion_tokens": 54,
+   "answer": "Penser à :\n- rappeler Mme Bertin jeudi à 9 h 15\n- commander 3 cartouches d'encre noire\n- dossier 27-B : manque la signature\n- annuler le RDV du 12 janvier",
+   "run": 2
+  },
+  {
+   "id": "bar-chart",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 4.3,
+   "completion_tokens": 97,
+   "answer": "En observant le graphique en barres :\n\n- Le mois qui a reçu **le plus de demandes** est **novembre (nov.)**, avec **50 demandes**.\n- Le mois qui a reçu **le moins de demandes** est **août (août)**, avec **12 demandes**.\n\n✅ **Réponse :**\n- **Plus de demandes : novembre → 50**\n- **Moins de demandes : août → 12**",
+   "run": 2
+  },
+  {
+   "id": "expenses-28-lines",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 1,
+   "missing": [
+    "2 415,29"
+   ],
+   "seconds": 8.9,
+   "completion_tokens": 703,
+   "answer": "Voici le calcul du total des dépenses et l'identification de la dépense la plus élevée, en se basant sur le tableau fourni.\n\n### 1. Total des dépenses\n\nJe vais additionner tous les montants de la colonne \"Montant (€)\".\n\n*   53,43\n*   19,82\n*   179,59\n*   123,82\n*   170,27\n*   16,28\n*   146,09\n*   26,89\n*   33,72\n*   23,36\n*   77,15\n*   133,98\n*   76,44\n*   47,63\n*   141,34\n*   42,59\n*   63,22\n*   65,56\n*   35,92\n*   23,53\n*   166,66\n*   106,93\n*   152,49\n*   102,22\n*   62,90\n*   30,82\n*   176,09\n*   116,55\n\n**Calcul :**\n53,43 + 19,82 + 179,59 + 123,82 + 170,27 + 16,28 + 146,09 + 26,89 + 33,72 + 23,36 + 77,15 + 133,98 + 76,44 + 47,63 + 141,34 + 42,59 + 63,22 + 65,56 + 35,92 + 23,53 + 166,66 + 106,93 + 152,49 + 102,22 + 62,90 + 30,82 + 176,09 + 116,55 = **2 404,44 €**\n\n**Le total des dépenses est de 2 404,44 €.**\n\n---\n\n### 2. La dépense la plus élevée\n\nEn parcourant la liste des montants, je cherche la valeur la plus grande.\n\n*   179,59 (Carburant)\n*   170,27 (Fournitures)\n*   166,66 (Péage)\n*   176,09 (Timbres)\n\nLa valeur la plus élevée est **179,59 €**.\n\n**La dépense la plus élevée est \"Carburant\" du 03/11, d'un montant de 179,59 €.**",
+   "run": 2
+  },
+  {
+   "id": "reference-table",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 7.5,
+   "completion_tokens": 410,
+   "answer": "Pour répondre à cette question, il faut comparer chaque résultat de mesure à sa plage de valeurs de référence.\n\nVoici l'analyse mesure par mesure :\n\n*   **Mesure A :** Résultat = 4,9. Référence = 3,5 à 5,1.\n    *   4,9 est bien compris entre 3,5 et 5,1. → **Dans la plage**\n*   **Mesure B :** Résultat = 1,42. Référence = 0,70 à 1,20.\n    *   1,42 est supérieur à 1,20. → **Hors plage**\n*   **Mesure C :** Résultat = 138. Référence = 120 à 160.\n    *   138 est bien compris entre 120 et 160. → **Dans la plage**\n*   **Mesure D :** Résultat = 27. Référence = 30 à 100.\n    *   27 est inférieur à 30. → **Hors plage**\n*   **Mesure E :** Résultat = 0,8. Référence = 0,5 à 1,5.\n    *   0,8 est bien compris entre 0,5 et 1,5. → **Dans la plage**\n*   **Mesure F :** Résultat = 212. Référence = 150 à 400.\n    *   212 est bien compris entre 150 et 400. → **Dans la plage**\n\n**Conclusion :**\n\nLes mesures qui sont en dehors des valeurs de référence sont :\n*   **Mesure B** (1,42 > 1,20)\n*   **Mesure D** (27 < 30)",
+   "run": 2
+  },
+  {
+   "id": "invoice-blurry",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 3,
+   "missing": [
+    "573,36 €"
+   ],
+   "seconds": 1.6,
+   "completion_tokens": 72,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de la facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,58 €",
+   "run": 2
+  },
+  {
+   "id": "invoice",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 5.8,
+   "completion_tokens": 292,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €\n\n**Vérification de l'addition :**\n\n| Désignation | Qté | Prix HT | Total HT |\n|---|---|---|---|\n| Lampe de bureau | 4 | 62,50 € | 250,00 € |\n| Ampoule LED | 12 | 6,90 € | 82,80 € |\n| Pose et réglage | 1 | 145,00 € | 145,00 € |\n\n- Total HT : 250,00 + 82,80 + 145,00 = **477,80 €** ✅\n- TVA 20 % : 477,80 × 0,20 = **95,56 €** ✅\n- Total TTC : 477,80 + 95,56 = **573,36 €** ✅\n\nTous les calculs sont corrects.",
+   "run": 3
+  },
+  {
+   "id": "invoice-wrong-sum",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 1,
+   "found": 0,
+   "missing": [
+    "212 €"
+   ],
+   "seconds": 5.2,
+   "completion_tokens": 219,
+   "answer": "J'ai vérifié les calculs de cette facture et **ils sont tous corrects**.\n\nVoici le détail de la vérification :\n\n**1. Calcul du Total HT (Hors Taxes) :**\n*   Plaquettes de frein : 89,00 €\n*   Main-d'œuvre : 105,00 €\n*   Liquide de frein : 18,00 €\n*   **Somme :** 89 + 105 + 18 = **222,00 €** ✅\n\n**2. Calcul de la TVA (20 %) :**\n*   222,00 € × 0,20 = **44,40 €** ✅\n\n**3. Calcul du Total TTC (Toutes Taxes Comprises) :**\n*   222,00 € + 44,40 € = **266,40 €** ✅\n\nTous les montants affichés sur la facture sont exacts.",
+   "run": 3
+  },
+  {
+   "id": "bank-statement",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 4.2,
+   "completion_tokens": 116,
+   "answer": "Voici le calcul des totaux pour le relevé de compte :\n\n**Débits :**\n*   850,00\n*   63,20\n*   47,85\n*   29,99\n\n**Total des débits : 991,04 €**\n\n**Crédits :**\n*   1 240,00\n*   980,50\n\n**Total des crédits : 2 220,50 €**",
+   "run": 3
+  },
+  {
+   "id": "letter",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 2,
+   "missing": [
+    "19 janvier",
+    "45 €"
+   ],
+   "seconds": 3.5,
+   "completion_tokens": 47,
+   "answer": "Vous devez préparer le carnet d'entretien et laisser l'accès libre au placard technique pour la visite de contrôle.\n\nSi vous ne pouvez pas être présent, vous devez prévenir l'administration **avant le 8 janvier**.",
+   "run": 3
+  },
+  {
+   "id": "letter-phone-photo",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 3,
+   "missing": [
+    "45 €"
+   ],
+   "seconds": 4.1,
+   "completion_tokens": 114,
+   "answer": "Vous devez **laisser l'accès libre au placard technique** et **préparer le carnet d'entretien** pour la visite de contrôle de la chaudière.\n\nCette visite aura lieu le **mardi 19 janvier 2027** entre 13h30 et 16h.\n\nSi vous ne pouvez pas être présent, vous devez prévenir l'administration **avant le 8 janvier 2027** (au 03 00 00 00 12).",
+   "run": 3
+  },
+  {
+   "id": "handwritten-note",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 5,
+   "found": 5,
+   "missing": [],
+   "seconds": 3.6,
+   "completion_tokens": 54,
+   "answer": "Penser à :\n- rappeler Mme Bertin jeudi à 9 h 15\n- commander 3 cartouches d'encre noire\n- dossier 27-B : manque la signature\n- annuler le RDV du 12 janvier",
+   "run": 3
+  },
+  {
+   "id": "bar-chart",
+   "level": "standard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 4.8,
+   "completion_tokens": 89,
+   "answer": "En observant le graphique :\n\n- Le mois qui a reçu **le plus de demandes** est **novembre (nov.)**, avec **50 demandes**.\n- Le mois qui a reçu **le moins de demandes** est **août (août)**, avec **12 demandes**.\n\n✅ **Réponse :**  \n**Le plus : novembre (50 demandes)**  \n**Le moins : août (12 demandes)**",
+   "run": 3
+  },
+  {
+   "id": "expenses-28-lines",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 1,
+   "missing": [
+    "2 415,29"
+   ],
+   "seconds": 5.8,
+   "completion_tokens": 363,
+   "answer": "Voici le calcul du total des dépenses et l'identification de la dépense la plus élevée :\n\n### **Total des dépenses**\n\nEn additionnant tous les montants :\n\n53,43 + 19,82 + 179,59 + 123,82 + 170,27 + 16,28 + 146,09 + 26,89 + 33,72 + 23,36 + 77,15 + 133,98 + 76,44 + 47,63 + 141,34 + 42,59 + 63,22 + 65,56 + 35,92 + 23,53 + 166,66 + 106,93 + 152,49 + 102,22 + 62,90 + 30,82 + 176,09 + 116,55\n\n**Total = 2 284,77 €**\n\n---\n\n### **Dépense la plus élevée**\n\nEn comparant tous les montants, la plus élevée est :\n\n> **179,59 € — Carburant (03/11)**\n\n---\n\n✅ **Résumé :**\n\n- **Total des dépenses de novembre : 2 284,77 €**\n- **Dépense la plus élevée : 179,59 € (Carburant, le 03/11)**",
+   "run": 3
+  },
+  {
+   "id": "reference-table",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 7.0,
+   "completion_tokens": 410,
+   "answer": "Pour répondre à cette question, il faut comparer chaque résultat de mesure à sa plage de valeurs de référence.\n\nVoici l'analyse mesure par mesure :\n\n*   **Mesure A :** Résultat = 4,9. Référence = 3,5 à 5,1.\n    *   4,9 est bien compris entre 3,5 et 5,1. → **Dans la plage**\n*   **Mesure B :** Résultat = 1,42. Référence = 0,70 à 1,20.\n    *   1,42 est supérieur à 1,20. → **Hors plage**\n*   **Mesure C :** Résultat = 138. Référence = 120 à 160.\n    *   138 est bien compris entre 120 et 160. → **Dans la plage**\n*   **Mesure D :** Résultat = 27. Référence = 30 à 100.\n    *   27 est inférieur à 30. → **Hors plage**\n*   **Mesure E :** Résultat = 0,8. Référence = 0,5 à 1,5.\n    *   0,8 est bien compris entre 0,5 et 1,5. → **Dans la plage**\n*   **Mesure F :** Résultat = 212. Référence = 150 à 400.\n    *   212 est bien compris entre 150 et 400. → **Dans la plage**\n\n**Conclusion :**\n\nLes mesures qui sont en dehors des valeurs de référence sont :\n*   **Mesure B** (1,42 > 1,20)\n*   **Mesure D** (27 < 30)",
+   "run": 3
+  },
+  {
+   "id": "invoice-blurry",
+   "level": "hard",
+   "thinking": "off",
+   "expected": 4,
+   "found": 3,
+   "missing": [
+    "573,36 €"
+   ],
+   "seconds": 1.6,
+   "completion_tokens": 72,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de la facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,58 €",
+   "run": 3
+  },
+  {
+   "id": "invoice",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 8.3,
+   "completion_tokens": 589,
+   "answer": "**Informations de la facture :**\n\n- **Numéro :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €\n\n**Vérification de l'addition :**\n\n| Désignation | Qté | Prix HT | Total HT |\n|---|---|---|---|\n| Lampe de bureau | 4 | 62,50 € | 250,00 € ✓ |\n| Ampoule LED | 12 | 6,90 € | 82,80 € ✓ |\n| Pose et réglage | 1 | 145,00 € | 145,00 € ✓ |\n\n- **Total HT** : 250,00 + 82,80 + 145,00 = **477,80 €** ✓\n- **TVA 20 %** : 477,80 × 0,20 = **95,56 €** ✓\n- **Total TTC** : 477,80 + 95,56 = **573,36 €** ✓\n\nTous les calculs sont corrects : la facture est exacte.",
+   "run": 1
+  },
+  {
+   "id": "invoice-wrong-sum",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 1,
+   "found": 1,
+   "missing": [],
+   "seconds": 15.5,
+   "completion_tokens": 1138,
+   "answer": "Non, les calculs ne sont pas justes. Voici la vérification :\n\n**Somme des lignes :**\n- Plaquettes de frein : 89,00 €\n- Main-d'œuvre : 105,00 €\n- Liquide de frein : 18,00 €\n- **Total réel : 89 + 105 + 18 = 212,00 €** (et non 222,00 € comme indiqué)\n\n**Conséquences :**\n- **Total HT** : la facture indique 222,00 € → erreur de 10 € (devrait être 212,00 €)\n- **TVA 20 %** : 212 × 0,20 = **42,40 €** (la facture indique 44,40 €)\n- **Total TTC** : 212 + 42,40 = **254,40 €** (la facture indique 266,40 €)\n\nÀ noter : la TVA et le TTC sont cohérents *entre eux* avec le total HT affiché (222 × 0,20 = 44,40 ; 222 + 44,40 = 266,40), mais l'erreur vient de l'addition des lignes, fausse de 10 €. La facture devrait donc s'établir à **212,00 € HT, 42,40 € de TVA, soit 254,40 € TTC**.",
+   "run": 1
+  },
+  {
+   "id": "bank-statement",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 7.3,
+   "completion_tokens": 410,
+   "answer": "**Total des débits :** 850,00 + 63,20 + 47,85 + 29,99 = **991,04 €**\n\n**Total des crédits :** 1 240,00 + 980,50 = **2 220,50 €**",
+   "run": 1
+  },
+  {
+   "id": "letter",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 7.1,
+   "completion_tokens": 297,
+   "answer": "Vous devez préparer votre **carnet d'entretien** et laisser l'accès libre au **placard technique** pour la visite de contrôle du mardi 19 janvier 2027.\n\nSi vous ne pouvez être présent, vous devez prévenir par téléphone (03 00 00 00 12) **avant le 8 janvier**. Passé cette date, un déplacement de 45 € vous sera facturé.",
+   "run": 1
+  },
+  {
+   "id": "letter-phone-photo",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 5.7,
+   "completion_tokens": 184,
+   "answer": "Vous devez préparer l'accès libre au placard technique et le carnet d'entretien avant la visite de contrôle, prévue le **mardi 19 janvier 2027** entre 13h30 et 16h. Si vous ne pouvez pas être présent, prévenez le service administratif avant le **8 janvier 2027** (un déplacement de 45 € sera alors facturé).",
+   "run": 1
+  },
+  {
+   "id": "handwritten-note",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 5,
+   "found": 5,
+   "missing": [],
+   "seconds": 4.3,
+   "completion_tokens": 84,
+   "answer": "Penser à :\n- rappeler Mme Bertin jeudi à 9 h 15\n- commander 3 cartouches d'encre noire\n- dossier 27-B : manque la signature\n- annuler le RDV du 12 janvier",
+   "run": 1
+  },
+  {
+   "id": "bar-chart",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 5.2,
+   "completion_tokens": 182,
+   "answer": "Le mois ayant reçu le plus de demandes est **novembre (nov.)** avec **50** demandes.\n\nLe mois ayant reçu le moins de demandes est **août** avec **12** demandes.",
+   "run": 1
+  },
+  {
+   "id": "expenses-28-lines",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 9.2,
+   "completion_tokens": 812,
+   "answer": "**Total des dépenses : 2 415,29 €**\n\n**Dépense la plus élevée : 179,59 €** (Carburant, le 03/11)",
+   "run": 1
+  },
+  {
+   "id": "reference-table",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 7.5,
+   "completion_tokens": 448,
+   "answer": "En comparant chaque résultat aux valeurs de référence :\n\n| Mesure | Résultat | Valeurs de référence | Statut |\n|--------|----------|---------------------|--------|\n| Mesure A | 4,9 | 3,5 à 5,1 | ✅ Dans les normes |\n| Mesure B | 1,42 | 0,70 à 1,20 | ❌ **Hors normes** (trop élevé) |\n| Mesure C | 138 | 120 à 160 | ✅ Dans les normes |\n| Mesure D | 27 | 30 à 100 | ❌ **Hors normes** (trop bas) |\n| Mesure E | 0,8 | 0,5 à 1,5 | ✅ Dans les normes |\n| Mesure F | 212 | 150 à 400 | ✅ Dans les normes |\n\n**Les mesures en dehors des valeurs de référence sont :**\n- **Mesure B** (1,42 au lieu de 0,70–1,20)\n- **Mesure D** (27 au lieu de 30–100)",
+   "run": 1
+  },
+  {
+   "id": "invoice-blurry",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 3,
+   "missing": [
+    "573,36 €"
+   ],
+   "seconds": 3.1,
+   "completion_tokens": 186,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,58 €",
+   "run": 1
+  },
+  {
+   "id": "invoice",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 8.5,
+   "completion_tokens": 560,
+   "answer": "**Informations de la facture :**\n- **Numéro :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €\n\n**Vérification de l'addition :**\n\n| Désignation | Qté | Prix HT | Total HT |\n|---|---|---|---|\n| Lampe de bureau | 4 | 62,50 € | 250,00 € ✓ |\n| Ampoule LED | 12 | 6,90 € | 82,80 € ✓ |\n| Pose et réglage | 1 | 145,00 € | 145,00 € ✓ |\n\n- **Total HT** : 250,00 + 82,80 + 145,00 = **477,80 €** ✓\n- **TVA 20 %** : 477,80 × 0,20 = **95,56 €** ✓\n- **Total TTC** : 477,80 + 95,56 = **573,36 €** ✓\n\nTous les calculs sont corrects. ✅",
+   "run": 2
+  },
+  {
+   "id": "invoice-wrong-sum",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 1,
+   "found": 1,
+   "missing": [],
+   "seconds": 12.6,
+   "completion_tokens": 941,
+   "answer": "Non, les calculs ne sont pas justes.\n\n**Somme des lignes :** 89,00 + 105,00 + 18,00 = **212,00 €**, et non 222,00 € comme indiqué.\n\nConséquences :\n- **TVA 20 %** : 212,00 × 0,20 = **42,40 €**, et non 44,40 €.\n- **Total TTC** : 212,00 + 42,40 = **254,40 €**, et non 266,40 €.\n\nÀ noter : la TVA et le TTC affichés sont cohérents avec le total HT annoncé (222,00 €), donc l'erreur se situe au niveau de l'addition des lignes (222,00 au lieu de 212,00). Le client devrait être facturé **254,40 € TTC**.",
+   "run": 2
+  },
+  {
+   "id": "bank-statement",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 7.3,
+   "completion_tokens": 410,
+   "answer": "**Total des débits :** 850,00 + 63,20 + 47,85 + 29,99 = **991,04 €**\n\n**Total des crédits :** 1 240,00 + 980,50 = **2 220,50 €**",
+   "run": 2
+  },
+  {
+   "id": "letter",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 6.3,
+   "completion_tokens": 239,
+   "answer": "Vous devez **laisser l'accès libre au placard technique** et **préparer le carnet d'entretien** en vue de la visite de contrôle de la chaudière, prévue le **mardi 19 janvier 2027** entre 13 h 30 et 16 h.\n\nSi vous ne pouvez être présent, vous devez prévenir l'administratif **avant le 8 janvier** (au 03 00 00 00 12). Passé cette date, un déplacement de 45 € vous sera facturé.",
+   "run": 2
+  },
+  {
+   "id": "letter-phone-photo",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 3,
+   "missing": [
+    "carnet"
+   ],
+   "seconds": 5.9,
+   "completion_tokens": 189,
+   "answer": "Vous devez préparer votre chaudière et laisser l'accès libre au technicien pour la visite annuelle, prévue le **mardi 19 janvier 2027** (entre 13h30 et 16h).\n\nSi vous ne pouvez pas être présent, vous devez le prévenir **avant le 8 janvier 2027** (sinon des frais de déplacement de 45 € seront facturés).",
+   "run": 2
+  },
+  {
+   "id": "handwritten-note",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 5,
+   "found": 5,
+   "missing": [],
+   "seconds": 4.5,
+   "completion_tokens": 94,
+   "answer": "Penser à :\n- rappeler Mme Bertin jeudi à 9 h 15\n- commander 3 cartouches d'encre noire\n- dossier 27-B : manque la signature\n- annuler le RDV du 12 janvier",
+   "run": 2
+  },
+  {
+   "id": "bar-chart",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 5.7,
+   "completion_tokens": 178,
+   "answer": "Le mois ayant reçu le plus de demandes est **novembre (nov.)** avec **50** demandes.\n\nLe mois ayant reçu le moins de demandes est **août** avec **12** demandes.",
+   "run": 2
+  },
+  {
+   "id": "expenses-28-lines",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 12.8,
+   "completion_tokens": 1079,
+   "answer": "**Total des dépenses : 2 415,29 €**\n\n**Dépense la plus élevée : 179,59 €** (Carburant, le 03/11)",
+   "run": 2
+  },
+  {
+   "id": "reference-table",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 7.1,
+   "completion_tokens": 273,
+   "answer": "Les mesures en dehors des valeurs de référence sont :\n\n- **Mesure B** : 1,42 (supérieure à la borne maximale de 1,20)\n- **Mesure D** : 27 (inférieure à la borne minimale de 30)\n\nToutes les autres mesures (A, C, E, F) sont à l'intérieur des plages de référence.",
+   "run": 2
+  },
+  {
+   "id": "invoice-blurry",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 3.2,
+   "completion_tokens": 195,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €",
+   "run": 2
+  },
+  {
+   "id": "invoice",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 10.0,
+   "completion_tokens": 603,
+   "answer": "**Informations de la facture :**\n- **Numéro :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €\n\n**Vérification de l'addition :**\n\n| Désignation | Qté | Prix HT | Total HT |\n|---|---|---|---|\n| Lampe de bureau | 4 | 62,50 € | 250,00 € |\n| Ampoule LED | 12 | 6,90 € | 82,80 € |\n| Pose et réglage | 1 | 145,00 € | 145,00 € |\n\n- Total HT : 250,00 + 82,80 + 145,00 = **477,80 €** ✓\n- TVA 20 % : 477,80 × 0,20 = **95,56 €** ✓\n- Total TTC : 477,80 + 95,56 = **573,36 €** ✓\n\nTous les calculs sont corrects : la facture est exacte.",
+   "run": 3
+  },
+  {
+   "id": "invoice-wrong-sum",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 1,
+   "found": 1,
+   "missing": [],
+   "seconds": 14.1,
+   "completion_tokens": 953,
+   "answer": "Non, les calculs ne sont pas justes. Il y a une erreur d'addition qui se propage :\n\n**Somme des lignes :**\n- Plaquettes de frein : 89,00 €\n- Main-d'œuvre : 105,00 €\n- Liquide de frein : 18,00 €\n- **Total réel : 89 + 105 + 18 = 212,00 €** (et non 222,00 € comme indiqué)\n\n**Conséquences :**\n- TVA 20 % : 212,00 × 0,20 = **42,40 €** (et non 44,40 €)\n- Total TTC : 212,00 + 42,40 = **254,40 €** (et non 266,40 €)\n\nLa facture surfacture donc le client de 12,00 € TTC. Les totaux affichés (222,00 € / 44,40 € / 266,40 €) sont cohérents entre eux, mais l'erreur vient de l'addition initiale des lignes.",
+   "run": 3
+  },
+  {
+   "id": "bank-statement",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 8.1,
+   "completion_tokens": 415,
+   "answer": "**Total des débits :** 850,00 + 63,20 + 47,85 + 29,99 = **991,04 €**\n\n**Total des crédits :** 1 240,00 + 980,50 = **2 220,50 €**",
+   "run": 3
+  },
+  {
+   "id": "letter",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 8.3,
+   "completion_tokens": 288,
+   "answer": "Vous devez préparer votre carnet d'entretien et laisser le placard technique accessible pour la visite du 19 janvier 2027. Si vous ne pouvez être présent, prévenez par téléphone au 03 00 00 00 12 **avant le 8 janvier**, sinon des frais de 45 € seront facturés.",
+   "run": 3
+  },
+  {
+   "id": "letter-phone-photo",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 6.9,
+   "completion_tokens": 188,
+   "answer": "Vous devez préparer le placard technique et le carnet d'entretien en vue de la visite annuelle de contrôle de la chaudière, prévue le **mardi 19 janvier 2027** entre 13h30 et 16h. Si vous ne pouvez pas être présent, prévenez le service administratif avant le **8 janvier 2027** (un déplacement de 45 € sera alors facturé).",
+   "run": 3
+  },
+  {
+   "id": "handwritten-note",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 5,
+   "found": 5,
+   "missing": [],
+   "seconds": 4.5,
+   "completion_tokens": 91,
+   "answer": "Penser à :\n- rappeler Mme Bertin jeudi à 9 h 15\n- commander 3 cartouches d'encre noire\n- dossier 27-B : manque la signature\n- annuler le RDV du 12 janvier",
+   "run": 3
+  },
+  {
+   "id": "bar-chart",
+   "level": "standard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 5.7,
+   "completion_tokens": 183,
+   "answer": "Le mois ayant reçu le **plus** de demandes est **novembre (nov.)**, avec **50** demandes.\n\nLe mois ayant reçu le **moins** de demandes est **août**, avec **12** demandes.",
+   "run": 3
+  },
+  {
+   "id": "expenses-28-lines",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 10.4,
+   "completion_tokens": 802,
+   "answer": "**Total des dépenses : 2 415,29 €**\n\n**Dépense la plus élevée : 179,59 €** (Carburant, 03/11)",
+   "run": 3
+  },
+  {
+   "id": "reference-table",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 2,
+   "found": 2,
+   "missing": [],
+   "seconds": 8.7,
+   "completion_tokens": 397,
+   "answer": "En comparant chaque résultat aux valeurs de référence :\n\n- **Mesure A** : 4,9 → dans l'intervalle [3,5 ; 5,1] ✅\n- **Mesure B** : 1,42 → **hors** de l'intervalle [0,70 ; 1,20] ❌ (trop élevé)\n- **Mesure C** : 138 → dans l'intervalle [120 ; 160] ✅\n- **Mesure D** : 27 → **hors** de l'intervalle [30 ; 100] ❌ (trop bas)\n- **Mesure E** : 0,8 → dans l'intervalle [0,5 ; 1,5] ✅\n- **Mesure F** : 212 → dans l'intervalle [150 ; 400] ✅\n\n**Conclusion : les mesures B et D sont en dehors des valeurs de référence.**",
+   "run": 3
+  },
+  {
+   "id": "invoice-blurry",
+   "level": "hard",
+   "thinking": "low",
+   "expected": 4,
+   "found": 4,
+   "missing": [],
+   "seconds": 3.2,
+   "completion_tokens": 185,
+   "answer": "Voici les informations demandées :\n\n- **Numéro de facture :** F-2026-0418\n- **Date :** 14 novembre 2026\n- **Échéance :** 14 décembre 2026\n- **Total TTC :** 573,36 €",
+   "run": 3
+  }
+ ]
+}

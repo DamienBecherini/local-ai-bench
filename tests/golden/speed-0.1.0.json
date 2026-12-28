@@ -1,0 +1,106 @@
+{
+ "source": "ramp.py 0.1.0 (context-ramp), commit 136faed",
+ "corpus": [
+  {
+   "characters": 6000,
+   "target": 0,
+   "sha256": "9ebc50d2ad7a0bec9d95f882f221b2cd281cf7937b85dc8472cbe647486abcfa",
+   "length": 6326
+  },
+  {
+   "characters": 7200,
+   "target": 2000,
+   "sha256": "75bfc61b6dcbceb7289f96bb441710288b7b4e1ee1e64ee114ebf7efbbc9f2c2",
+   "length": 7437
+  },
+  {
+   "characters": 28800,
+   "target": 8000,
+   "sha256": "f7498da4eed1fa89e88f4b2b3ceedb5ea07316d98735a567f6aab2504eee23f4",
+   "length": 29096
+  },
+  {
+   "characters": 108000,
+   "target": 30000,
+   "sha256": "605680358c37f60efe661545e69be37c9f643ba36737a6773e0fcaa3e83731b9",
+   "length": 108121
+  },
+  {
+   "characters": 216000,
+   "target": 60000,
+   "sha256": "310cdced2301749b5a33483e874bd3703561bee8464c568bcf764ca4df4cf6a9",
+   "length": 216106
+  },
+  {
+   "characters": 720000,
+   "target": 200000,
+   "sha256": "9d01d16c3cd959b1c8e212cfa5886888cd07c1a6102bb1d683313813c1137066",
+   "length": 720140
+  }
+ ],
+ "secret_codes": {
+  "0": "summit-amber-17",
+  "2000": "walnut-granite-44",
+  "8000": "copper-falcon-38",
+  "30000": "ribbon-harvest-37",
+  "60000": "ribbon-meadow-57",
+  "100000": "pebble-lagoon-89",
+  "200000": "ember-granite-19"
+ },
+ "question": "Question 1: what is the access code of the archive room at the Lisbon office? Answer on the first line with the code only.\nQuestion 2: then summarise these notes in ten bullet points, one sentence each.",
+ "answer_tokens": 300,
+ "default_steps": [
+  2000,
+  8000,
+  30000,
+  60000
+ ],
+ "measure": {
+  "url": "http://server/v1/chat/completions",
+  "body": {
+   "model": "some-model",
+   "messages": [
+    {
+     "role": "user",
+     "content": "<prompt>"
+    }
+   ],
+   "temperature": 0.4,
+   "max_tokens": 300,
+   "stream": true,
+   "stream_options": {
+    "include_usage": true
+   },
+   "chat_template_kwargs": {
+    "enable_thinking": false
+   }
+  },
+  "body_json": "{\"model\": \"some-model\", \"messages\": [{\"role\": \"user\", \"content\": \"<prompt>\"}], \"temperature\": 0.4, \"max_tokens\": 300, \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"chat_template_kwargs\": {\"enable_thinking\": false}}",
+  "prompt_sha256": "ac37fbe281beb8ee861771b0b6df0b96aeefba391918c55d8dc00d219394f61d",
+  "prompt_start": "Reference 00000000-0000-4000-8000-000000000000.\nHere are meeting notes.\n\nNote 1,"
+ },
+ "calibrate": {
+  "url": "http://server/v1/chat/completions",
+  "body": {
+   "model": "some-model",
+   "messages": [
+    {
+     "role": "user",
+     "content": "<prompt>"
+    }
+   ],
+   "temperature": 0.4,
+   "max_tokens": 8,
+   "stream": true,
+   "stream_options": {
+    "include_usage": true
+   },
+   "chat_template_kwargs": {
+    "enable_thinking": false
+   }
+  },
+  "body_json": "{\"model\": \"some-model\", \"messages\": [{\"role\": \"user\", \"content\": \"<prompt>\"}], \"temperature\": 0.4, \"max_tokens\": 8, \"stream\": true, \"stream_options\": {\"include_usage\": true}, \"chat_template_kwargs\": {\"enable_thinking\": false}}",
+  "prompt_sha256": "89378ba04062591c7b994fb01b1e3f0fbf658366beb390dea13b0e9d11f39ba5",
+  "prompt_start": "Note 1, 17 December. Olivier Brandt from the warehouse reported that project Cob"
+ }
+}

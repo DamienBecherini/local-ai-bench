@@ -1,0 +1,108 @@
+"""The command line: python bench.py <trial>, python bench.py report, python bench.py machine."""
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import pkgutil
+import sys
+import tomllib
+from pathlib import Path
+
+from . import config, machine, report, results, trials, words as wording
+from .ports import Refused, SettingsError
+
+TRIALS = sorted(module.name for module in pkgutil.iter_modules(trials.__path__))
+
+
+def parser() -> argparse.ArgumentParser:
+    main = argparse.ArgumentParser(prog="bench.py", description="What can an AI model really do on this computer?")
+    commands = main.add_subparsers(dest="command", required=True)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--lang", choices=wording.languages(), help="language of the messages (default: the language of the system)")
+    common.add_argument("--output", help=f"folder of the result files (default: {config.DEFAULTS['output']})")
+    common.add_argument("--config", help=f"settings file (default: {config.DEFAULT_FILE} of the current folder, when it exists)")
+    run = argparse.ArgumentParser(add_help=False)
+    run.add_argument("--url", help=f"address of the server (default {config.DEFAULTS['candidate']['url']})")
+    run.add_argument("--model", help="model name, when the server offers several (default: the first one)")
+    run.add_argument("--engine", help='what serves the model, for the result: "llama.cpp b6123, context 65536"')
+    run.add_argument("--gpu", help="name of the graphics card, when it is not found or wrong")
+    run.add_argument("--note", help='a short remark added to the result: "browser open"...')
+    for name in TRIALS:
+        module = importlib.import_module(f"{trials.__name__}.{name}")
+        module.arguments(commands.add_parser(name, parents=[common, run], help=(module.__doc__ or "").strip().splitlines()[0]))
+    commands.add_parser("report", parents=[common], help="one page to publish, from the results of the output folder")
+    commands.add_parser("machine", parents=[common], help="show what the bench reads on this computer")
+    return main
+
+
+def given(options, trial) -> dict:
+    """The command line, in the shape of the settings file."""
+    top = {key: value for key, value in (("language", options.lang), ("output", options.output),
+                                         ("note", getattr(options, "note", None)), ("gpu", getattr(options, "gpu", None))) if value}
+    candidate = {key: getattr(options, key, None) for key in ("url", "model", "engine")}
+    top["candidate"] = {key: value for key, value in candidate.items() if value}
+    if trial:
+        top[options.command] = trial.settings_from(options)
+    return top
+
+
+def run_trial(name: str, trial, settings: dict, words: dict) -> int:
+    place = settings["candidate"]
+    candidate = importlib.import_module(f"{__package__}.candidates.{place['adapter']}").create(place)
+    try:
+        model = candidate.model_name()
+    except (OSError, Refused, ValueError) as error:
+        print(words["no_server"].format(url=place["url"], error=str(error)[:120]), file=sys.stderr)
+        return 2
+    if not model:
+        print(words["no_model"], file=sys.stderr)
+        return 2
+    print(words["server"].format(url=place["url"].rstrip("/").removesuffix("/v1"), model=model), flush=True)
+    computer = machine.describe(settings["gpu"] or None)  # read before the trial: what was free at the start
+    outcome = trial.run(candidate, settings[name], words, lambda text: print(text, flush=True))
+    if outcome["problem"]:
+        print(outcome["problem"], file=sys.stderr)
+    if not outcome["results"]:
+        return 1
+    doc = results.document(name, computer, {**candidate.describe(), "engine": place["engine"]}, settings["note"], outcome)
+    lines = results.header(doc, words) + trial.lines(doc, words)
+    saved = results.save(doc, lines, Path(settings["output"]))
+    print("\n" + words["share"] + "\n")
+    print("\n".join(lines))
+    print("\n" + words["saved"].format(path=saved))
+    print(words["next_report"])
+    return 0 if outcome["complete"] else 1
+
+
+def main(arguments: list[str] | None = None) -> int:
+    options = parser().parse_args(arguments)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    trial = importlib.import_module(f"{trials.__name__}.{options.command}") if options.command in TRIALS else None
+    try:
+        settings = config.load(options.config, {options.command: trial.DEFAULTS} if trial else {}, given(options, trial))
+    except (OSError, tomllib.TOMLDecodeError, ValueError) as error:
+        print(wording.load(options.lang or wording.system_language())["bad_settings"].format(error=error), file=sys.stderr)
+        return 2
+    words = wording.load(settings["language"] or wording.system_language())
+    if trial:
+        try:
+            return run_trial(options.command, trial, settings, words)
+        except SettingsError as error:  # a setting the trial cannot use: unknown thinking level, altered data file...
+            print(words["bad_settings"].format(error=error), file=sys.stderr)
+            return 2
+    if options.command == "machine":
+        print(words["machine_intro"] + "\n")
+        print(json.dumps(machine.describe(), indent=1, ensure_ascii=False))
+        print("\n" + words["machine_fix"])
+        return 0
+    path, lines = report.make(Path(settings["output"]), words)
+    if not path:
+        print(words["no_results"].format(folder=settings["output"]), file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    print("\n" + words["report_saved"].format(path=path))
+    print(words["how_to_share"].format(url=report.ISSUES))
+    return 0

@@ -1,17 +1,21 @@
-Help me measure how fast my local AI model is when I give it long documents, with the context-ramp script. Go step by step and ask for my agreement before each download.
+Help me measure what my local AI model can do on this computer, with the local-ai-bench tool, and prepare a report I can publish. Go step by step and ask for my agreement before each download.
 
 Rules:
 - Do not delete or move any of my existing files.
-- Download only from https://github.com/DamienBecherini/context-ramp.
-- The script must talk only to my local model, on this computer (127.0.0.1). Nothing is to be sent anywhere else.
-- Do not read my documents: the test uses its own invented text.
+- Download only from https://github.com/DamienBecherini/local-ai-bench.
+- The bench must talk only to my local model, on this computer (127.0.0.1). Nothing is to be sent anywhere else.
+- Do not read my documents: the bench uses its own invented text and images.
 
 Steps:
-1. Check that Python 3.9 or later is installed (python --version). If it is not, tell me how to install it from https://www.python.org and stop.
-2. Find the address of my local model: try http://127.0.0.1:8080/v1/models. If nothing answers, ask me which program serves my model and on which port. If the model is not started, tell me how to start it.
-3. Create a folder "context-ramp" in my Documents and download this file into it: https://raw.githubusercontent.com/DamienBecherini/context-ramp/main/ramp.py
-   Read it and confirm to me that it uses only the Python standard library and connects only to the address given by --url.
-4. From that folder, run: python ramp.py --url <address of my model>
+1. Check that Python 3.11 or later is installed (python --version, or python3 --version on Linux and macOS). If it is not, tell me how to install it from https://www.python.org and stop.
+2. Find the address of my local model: try http://127.0.0.1:8080/v1/models. If nothing answers, ask me which program serves my model and on which port. If the model is not started, tell me how to start it. Ask me the name and the version of that program, and the context window it was started with: this is the text for --engine.
+3. Download https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip into my Documents and extract it there. Read bench.py and the localbench folder, and confirm to me that they use only the Python standard library and connect only to the address given by --url.
+4. From the extracted folder, run: python bench.py machine
+   Show me what it found. If the graphics card is missing or wrong, ask me its name and its memory, and add --gpu "name and memory" to the next commands.
+5. Run: python bench.py speed --url <address of my model> --engine "<program, version, context window>"
    It takes one to two minutes. The fans will run: this is normal.
-5. Show me the "Lines to share" and tell me where the result file is.
-6. Only if I ask for the long test: explain that it needs the model started with a context window above 200,000 tokens, that it takes several minutes and heats the computer. Then run: python ramp.py --url <address of my model> --steps 100000,200000 --pause 20
+6. Run: python bench.py vision --url <address of my model> --engine "<program, version, context window>"
+   It shows the model ten invented documents, twice each. If the model does not read images, say so and go on.
+7. Run: python bench.py report
+   Show me the report and tell me where the file is. Remind me to read it before I publish it: it holds the names of my hardware and the numbers, no user name and no file path.
+8. Only if I ask for the long speed test: explain that it needs the model started with a context window above 200,000 tokens, that it takes several minutes and heats the computer. Then run: python bench.py speed --url <address of my model> --engine "<...>" --steps 100000,200000 --pause 20

@@ -1,19 +1,47 @@
 {
- "context": {
+ "bench": {
+  "name": "local-ai-bench",
   "version": "0.1.0",
-  "date": "2026-12-28",
-  "model": "qwen4-35b-a3b-ud-iq2_xs",
+  "trial": "speed",
+  "date": "2026-12-28"
+ },
+ "machine": {
+  "system": "Windows",
+  "system_version": "11",
   "gpu": [
-   [
-    "NVIDIA GeForce RTX 5070 Laptop GPU",
-    8
-   ]
+   {
+    "name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "vram_gb": 8,
+    "vram_used_mb": null,
+    "driver": null,
+    "source": "nvidia-smi"
+   }
   ],
   "ram_gb": 32,
-  "cpu": "Intel(R) Core(TM) Ultra 9 285H",
-  "system": "Windows",
-  "note": ""
+  "cpu": "Intel(R) Core(TM) Ultra 9 285H"
  },
+ "candidate": {
+  "adapter": "openai",
+  "model": "qwen4-35b-a3b-ud-iq2_xs",
+  "place": "local",
+  "engine": "PolyStrata v0.2.20-poly.16, context 262144"
+ },
+ "judge": null,
+ "note": "measured with version 0.1.0, then one file named context-ramp; file converted to the 0.2.0 format, numbers unchanged",
+ "settings": {
+  "steps": [
+   2000,
+   8000,
+   30000,
+   60000,
+   100000,
+   200000
+  ],
+  "temperature": 0.4,
+  "thinking": "off",
+  "answer_tokens": 300
+ },
+ "complete": true,
  "results": [
   {
    "prompt_tokens": 2112,

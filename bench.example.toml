@@ -1,0 +1,40 @@
+# Settings of local-ai-bench. This file is optional: copy it to bench.toml, next to bench.py, and keep
+# only what you change. What is written here is what the bench does without any file.
+# Order of priority: the command line, then bench.toml, then these defaults.
+
+language = ""            # "en" or "fr"; empty: the language of your system
+output = "my-results"    # folder of the result files
+note = ""                # a short remark added to every result: "browser open", "second screen plugged in"...
+gpu = ""                 # name of your graphics card, when the bench does not find it: "Radeon RX 7900 XT 20 GB"
+
+# The candidate: the model that takes the bench.
+[candidate]
+adapter = "openai"                 # the file localbench/candidates/openai.py: any server with the OpenAI chat API
+url = "http://127.0.0.1:8080"      # with or without /v1
+model = ""                         # empty: the first model the server lists
+key_env = "BENCH_API_KEY"          # NAME of the environment variable that holds the key. Never write a key here.
+engine = ""                        # what serves the model, for your result: "llama.cpp b6123, context 65536"
+
+# How your server is told to think. A trial asks for a level by its name; the fields of that level are
+# added as they are to the request. An engine that does not know a field usually ignores it.
+# If your engine uses other fields, replace a level here: nothing to change in the code.
+[candidate.thinking]
+off = { chat_template_kwargs = { enable_thinking = false } }
+low = { reasoning_effort = "low" }
+
+# Fields added to every request, whatever the trial. Empty by default.
+[candidate.extra]
+
+# The judge: a model that grades what a program cannot check. No trial uses one yet.
+[judge]
+adapter = "none"
+
+[speed]
+steps = [2000, 8000, 30000, 60000]   # context sizes, in tokens
+pause = 0                            # seconds of rest between two sizes
+
+[vision]
+data = "fr-1"                # the set of documents: data/vision/fr-1
+thinking = ["off", "low"]    # each document is shown once per level
+runs = 1                     # how many times each document is shown per level
+only = []                    # names of the documents to show; empty: all

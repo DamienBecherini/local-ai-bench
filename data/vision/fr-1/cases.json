@@ -1,0 +1,133 @@
+{
+ "id": "fr-1",
+ "language": "fr",
+ "description": "Ten invented French office documents: seven clean ones (standard) and three harder ones (hard). The questions are in French for everybody.",
+ "cases": [
+  {
+   "id": "invoice",
+   "level": "standard",
+   "image": "images/invoice.png",
+   "sha256": "464d0d5c244c9a2de0cb3dccc7d1b597e0855cda001c7f2930a7b202a7193036",
+   "question": "Quel est le numéro de cette facture, sa date, son échéance et le total TTC ? Vérifie aussi l'addition.",
+   "expected": [
+    {"kind": "text", "value": "F-2026-0418", "shown": "F-2026-0418"},
+    {"kind": "date", "value": "2026-11-14", "shown": "14 novembre 2026"},
+    {"kind": "date", "value": "2026-12-14", "shown": "14 décembre 2026"},
+    {"kind": "amount", "value": 573.36, "shown": "573,36 €"}
+   ]
+  },
+  {
+   "id": "invoice-wrong-sum",
+   "level": "standard",
+   "image": "images/invoice-wrong-sum.png",
+   "sha256": "d5461c752b6da5674957e2c5d062f11b92316b20fe0d593eca411d7940135391",
+   "question": "Vérifie les calculs de cette facture. Sont-ils justes ?",
+   "note": "The invoice prints a total of 222,00 € for lines that add up to 212,00 €.",
+   "expected": [
+    {"kind": "amount", "value": 212, "shown": "212 €"}
+   ]
+  },
+  {
+   "id": "bank-statement",
+   "level": "standard",
+   "image": "images/bank-statement.png",
+   "sha256": "3c441a99755e3c896688c05750156af71c110aa001a0e8a1469a6a88e5ddf42c",
+   "question": "Fais le total des débits et le total des crédits de ce relevé.",
+   "expected": [
+    {"kind": "amount", "value": 991.04, "shown": "991,04"},
+    {"kind": "amount", "value": 2220.50, "shown": "2 220,50"}
+   ]
+  },
+  {
+   "id": "letter",
+   "level": "standard",
+   "image": "images/letter.png",
+   "sha256": "e030409c5f3efe1479c67b9b8f42ac3cafbfa33abfbed73cc5fc9b8bd3250065",
+   "question": "Que dois-je faire, et avant quelle date ? Réponds en quelques lignes.",
+   "expected": [
+    {"kind": "day", "value": "01-19", "shown": "19 janvier"},
+    {"kind": "day", "value": "01-08", "shown": "8 janvier"},
+    {"kind": "text", "value": "carnet", "shown": "carnet"},
+    {"kind": "amount", "value": 45, "shown": "45 €"}
+   ]
+  },
+  {
+   "id": "letter-phone-photo",
+   "level": "standard",
+   "image": "images/letter-phone-photo.jpg",
+   "sha256": "dc24a6b8c0a93b4bf700d086a0a8bb3f70dcaaacc778e78d1838374e0c2f0943",
+   "question": "Que dois-je faire, et avant quelle date ? Réponds en quelques lignes.",
+   "note": "The same letter as a phone photo: tilted, slightly blurred, uneven light.",
+   "expected": [
+    {"kind": "day", "value": "01-19", "shown": "19 janvier"},
+    {"kind": "day", "value": "01-08", "shown": "8 janvier"},
+    {"kind": "text", "value": "carnet", "shown": "carnet"},
+    {"kind": "amount", "value": 45, "shown": "45 €"}
+   ]
+  },
+  {
+   "id": "handwritten-note",
+   "level": "standard",
+   "image": "images/handwritten-note.png",
+   "sha256": "a909506f55502801986d5cbd6515325e4c44700759a652a5667d5d3507131fdf",
+   "question": "Recopie cette note en texte.",
+   "note": "A handwriting font, not real handwriting.",
+   "expected": [
+    {"kind": "text", "value": "Bertin", "shown": "Bertin"},
+    {"kind": "time", "value": "09:15", "shown": "9 h 15"},
+    {"kind": "text", "value": "3 cartouches", "shown": "3 cartouches"},
+    {"kind": "text", "value": "27-B", "shown": "27-B"},
+    {"kind": "day", "value": "01-12", "shown": "12 janvier"}
+   ]
+  },
+  {
+   "id": "bar-chart",
+   "level": "standard",
+   "image": "images/bar-chart.png",
+   "sha256": "f6a6fc5c2b629c0992e65a94f2756c2cfc3142920d93bb7eae9a24a74ee0a80c",
+   "question": "Quel mois a reçu le plus de demandes, et combien ? Et le moins ?",
+   "expected": [
+    {"kind": "month", "value": 11, "shown": "novembre"},
+    {"kind": "number", "value": 50, "shown": "50"},
+    {"kind": "month", "value": 8, "shown": "août"},
+    {"kind": "number", "value": 12, "shown": "12"}
+   ]
+  },
+  {
+   "id": "expenses-28-lines",
+   "level": "hard",
+   "image": "images/expenses-28-lines.png",
+   "sha256": "babd8f6579778b75ccc99debdc1b310a95cdd62f5152ed89fab9ecef93a2ae4b",
+   "question": "Fais le total des dépenses et donne la plus élevée.",
+   "expected": [
+    {"kind": "amount", "value": 2415.29, "shown": "2 415,29"},
+    {"kind": "amount", "value": 179.59, "shown": "179,59"}
+   ]
+  },
+  {
+   "id": "reference-table",
+   "level": "hard",
+   "image": "images/reference-table.png",
+   "sha256": "755f8f2e2eca0a4d039420dad54e178c728fd83b06e7e4f29e681678c8bfb518",
+   "question": "Quelles mesures sont en dehors des valeurs de référence ?",
+   "expected": [
+    {"kind": "text", "value": "Mesure B", "shown": "Mesure B"},
+    {"kind": "text", "value": "Mesure D", "shown": "Mesure D"}
+   ]
+  },
+  {
+   "id": "invoice-blurry",
+   "level": "hard",
+   "image": "images/invoice-blurry.jpg",
+   "sha256": "04f6166e291b3c22c7cfba017b6ea3a9cac3d3502465a83761c7b026c12ab620",
+   "question": "Quel est le numéro de cette facture, sa date, son échéance et le total TTC ?",
+   "note": "The first invoice, reduced to 444 x 296 pixels, blurred and strongly compressed.",
+   "expected": [
+    {"kind": "text", "value": "F-2026-0418", "shown": "F-2026-0418"},
+    {"kind": "date", "value": "2026-11-14", "shown": "14 novembre 2026"},
+    {"kind": "date", "value": "2026-12-14", "shown": "14 décembre 2026"},
+    {"kind": "amount", "value": 573.36, "shown": "573,36 €"}
+   ]
+  }
+ ]
+}

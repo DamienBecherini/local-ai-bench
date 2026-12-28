@@ -1,0 +1,83 @@
+"""Runs INSIDE the sandbox: the only way out, and it leads to one place.
+
+The sandbox has no network. This small HTTP server listens on its own 127.0.0.1; what it receives is
+written to its standard output as frames, and the answers come back on its standard input. On the other
+side of that pipe the bench (localbench/door.py) passes each request to the candidate, and to nothing
+else. The key of the candidate is added out there: it never enters the sandbox.
+
+This file is copied into the sandbox as it is: standard library only, and no import from the bench.
+
+    python3 inside.py <port>
+"""
+import itertools
+import json
+import os
+import queue
+import struct
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HEADER = struct.Struct(">cII")  # kind, number of the request, size of what follows
+REQUEST, HEAD, DATA, END = b"R", b"H", b"D", b"E"
+answers: dict = {}
+numbers = itertools.count(1)
+writing = threading.Lock()
+
+
+def send(kind: bytes, number: int, payload: bytes = b"") -> None:
+    with writing:
+        sys.stdout.buffer.write(HEADER.pack(kind, number, len(payload)) + payload)
+        sys.stdout.buffer.flush()
+
+
+def receive() -> None:
+    """Hands each frame to the request that waits for it. When the pipe closes, the door is shut: stop."""
+    stream = sys.stdin.buffer
+    while True:
+        header = stream.read(HEADER.size)
+        if len(header) < HEADER.size:
+            os._exit(0)
+        kind, number, size = HEADER.unpack(header)
+        payload = stream.read(size)
+        if number in answers:
+            answers[number].put((kind, payload))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def relay(self):
+        number = next(numbers)
+        answers[number] = waiting = queue.Queue()
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        asked = json.dumps({"method": self.command, "path": self.path, "type": self.headers.get("Content-Type") or ""}).encode()
+        send(REQUEST, number, struct.pack(">I", len(asked)) + asked + body)
+        try:
+            while True:
+                kind, payload = waiting.get()
+                if kind == HEAD:
+                    head = json.loads(payload)
+                    self.send_response(head["status"])
+                    self.send_header("Content-Type", head.get("type") or "application/json")
+                    self.send_header("Connection", "close")  # no length: the answer ends when the connection closes
+                    self.end_headers()
+                elif kind == DATA:
+                    self.wfile.write(payload)
+                    self.wfile.flush()
+                else:
+                    break
+        except OSError:
+            pass  # the program that asked went away
+        finally:
+            del answers[number]
+
+    do_GET = do_POST = relay
+
+
+if __name__ == "__main__":
+    threading.Thread(target=receive, daemon=True).start()
+    server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+    send(HEAD, 0, b"ready")  # the bench waits for this before it lets anything start
+    server.serve_forever()

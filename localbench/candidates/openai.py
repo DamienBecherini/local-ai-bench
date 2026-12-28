@@ -59,10 +59,21 @@ class OpenAICompatible:
         return ["key_in_clear"] if self.key() and not self.encrypted and not self.local else []
 
     def open(self, path: str, body: dict | None = None):
-        headers = {"Content-Type": "application/json"}
+        return self.send(path, json.dumps(body).encode() if body is not None else None)
+
+    def forward(self, method: str, path: str, content_type: str, body: bytes) -> tuple[int, str, Iterator[bytes]]:
+        if not path.startswith("/v1/"):  # the door leads to the API of the model, and to nothing else on that server
+            return 404, "application/json", iter([b'{"error": {"message": "only /v1/ goes through the door"}}'])
+        try:
+            answer = self.send(path, body if method == "POST" else None, content_type or "application/json")
+        except Refused as refused:
+            return refused.status, "application/json", iter([refused.body.encode()])
+        return answer.status, answer.headers.get("Content-Type") or "application/json", iter(lambda: answer.read1(65536), b"")
+
+    def send(self, path: str, data: bytes | None, content_type: str = "application/json"):
+        headers = {"Content-Type": content_type}
         if self.key():
             headers["Authorization"] = "Bearer " + self.key()
-        data = json.dumps(body).encode() if body is not None else None
         try:
             return self.opener.open(urllib.request.Request(self.base + path, data, headers), timeout=TIMEOUT_SECONDS)
         except urllib.error.HTTPError as error:

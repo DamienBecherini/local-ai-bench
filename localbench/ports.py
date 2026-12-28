@@ -64,8 +64,48 @@ class Candidate(Protocol):
         """What the person should know before the trial starts, as names of messages (localbench/lang/):
         a key about to travel unencrypted, for instance. Empty most of the time."""
 
+    def forward(self, method: str, path: str, content_type: str, body: bytes) -> tuple[int, str, Iterator[bytes]]:
+        """For an agent tool that works in a sandbox: passes its request to the model as it is, and returns
+        the status, the content type and the pieces of the answer. The key is added here, outside the
+        sandbox. An error of the model is an answer like another: it is returned, not raised."""
+
     def stream(self, request: Request) -> Iterator[Chunk]:
         """Sends the question and yields the answer piece by piece. Raises Refused or OSError."""
+
+
+class Workspace(Protocol):
+    """One sandbox, opened for one task: a work folder that an agent tool may change, and nothing else."""
+
+    def put(self, files: dict[str, bytes]) -> None:
+        """Copies files into the work folder: {"folder/name.txt": content}."""
+
+    def files(self) -> dict[str, bytes]:
+        """What the work folder holds now. Read into memory: what comes out of a sandbox is never run."""
+
+    def run(self, command: list[str], seconds: int, environment: dict | None = None) -> tuple[int | None, str]:
+        """Runs a command in the work folder. Exit code (None when stopped at the time limit), and what it printed."""
+
+    def door(self, answer) -> str:
+        """Opens the one way out and returns its address as seen from inside. Each request that comes
+        through is handed to answer(method, path, content type, body) -> (status, content type, pieces)."""
+
+    def asked(self) -> list[tuple[str, str]]:
+        """(method, path) of every request that went through the door."""
+
+    def close(self) -> None:
+        """Stops everything that runs inside and throws the sandbox away."""
+
+
+class Sandbox(Protocol):
+    """Where an agent tool is allowed to work. The agent is a program driven by a model: it runs
+    commands. The sandbox decides what those commands can reach."""
+
+    def describe(self) -> dict:
+        """What goes into the result: the adapter and what it guarantees (files, network, rights, limits).
+        Two sandboxes do not protect the same way, so a result says which one was used."""
+
+    def open(self) -> Workspace:
+        """A new, empty sandbox. Raises SettingsError when it cannot be made (tool missing, image missing)."""
 
 
 class Judge(Protocol):

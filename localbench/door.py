@@ -30,12 +30,26 @@ class Door:
             raise OSError("the door of the sandbox did not open")
         threading.Thread(target=self.listen, daemon=True).start()
 
+    def exactly(self, size: int) -> bytes | None:
+        """That many bytes of the pipe, or None when it closed: a pipe gives a long message in several pieces."""
+        data = b""
+        while len(data) < size:
+            try:
+                piece = self.process.stdout.read(size - len(data))
+            except (OSError, ValueError):  # closed on this side
+                return None
+            if not piece:
+                return None
+            data += piece
+        return data
+
     def read(self) -> tuple[bytes, int, bytes] | None:
-        header = self.process.stdout.read(HEADER.size)
-        if len(header) < HEADER.size:
+        header = self.exactly(HEADER.size)
+        if header is None:
             return None
         kind, number, size = HEADER.unpack(header)
-        return kind, number, self.process.stdout.read(size)
+        payload = self.exactly(size)
+        return None if payload is None else (kind, number, payload)
 
     def send(self, kind: bytes, number: int, payload: bytes = b"") -> None:
         with self.writing:

@@ -11,15 +11,18 @@ import io
 import json
 import os
 import socket
+import struct
 import subprocess
 import sys
 import tarfile
+import threading
 import unittest
 import unittest.mock
 import urllib.error
 import urllib.request
 
 from localbench.candidates import openai
+from localbench import door as door_module
 from localbench.door import Door
 from localbench.sandboxes import docker
 from tests.fake import FakeServer, ServerTest
@@ -66,6 +69,11 @@ class TheDoor(ServerTest):
         self.assertEqual(text.count("data: "), 7)  # five words, the token counts, the end
         self.assertEqual(FakeServer.seen[0], (question, "Bearer kept-outside"))
 
+    def test_a_long_question_goes_through_whole(self):
+        question = {"model": "fake-model", "max_tokens": 2, "messages": [{"role": "user", "content": "long " * 200_000}]}
+        status, _ = self.ask("/v1/chat/completions", question)  # a megabyte: a pipe gives it in many pieces
+        self.assertEqual((status, FakeServer.seen[0][0]), (200, question))
+
     def test_the_door_leads_to_the_api_of_the_model_only(self):
         status, text = self.ask("/somewhere/else")
         self.assertEqual((status, FakeServer.listed), (404, []))
@@ -77,6 +85,35 @@ class TheDoor(ServerTest):
         status, text = self.ask("/v1/chat/completions", {"model": "m", "max_tokens": 5, "messages": [{"role": "user", "content": "too long"}]})
         self.assertEqual(status, 400)
         self.assertIn("exceeds the available context size", text)
+
+
+class APipeThatGivesLittle(unittest.TestCase):
+    """A pipe may give a message in pieces of any size (seen with a real container: a question of an agent
+    tool arrived cut). The door waits for the whole message."""
+
+    class Pieces:
+        def __init__(self, data: bytes):
+            self.data = data
+
+        def read(self, size: int) -> bytes:
+            piece, self.data = self.data[:min(size, 3)], self.data[min(size, 3):]
+            return piece
+
+    def test_a_message_is_read_whole_whatever_the_pieces(self):
+        frame = lambda kind, number, payload: door_module.HEADER.pack(kind, number, len(payload)) + payload  # noqa: E731
+        asked = json.dumps({"method": "POST", "path": "/v1/chat/completions", "type": "application/json"}).encode()
+        body = b"a question longer than one piece of the pipe"
+        incoming = frame(door_module.HEAD, 0, b"ready") + frame(door_module.REQUEST, 1, struct.pack(">I", len(asked)) + asked + body)
+        received, answered = [], threading.Event()
+
+        def answer(method, path, kind, content):
+            received.append((method, path, content))
+            answered.set()
+            return 200, "application/json", iter([b"{}"])
+
+        Door(unittest.mock.Mock(stdout=self.Pieces(incoming)), answer)
+        self.assertTrue(answered.wait(5))
+        self.assertEqual(received, [("POST", "/v1/chat/completions", body)])
 
 
 class Files(unittest.TestCase):

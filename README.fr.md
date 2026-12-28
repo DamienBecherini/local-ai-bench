@@ -220,14 +220,34 @@ votre ordinateur, tout ce que l'outil d'agent a fait pour chaque tâche (chaque 
 réponse) : le moyen de comprendre une tâche ratée, ou réussie en cent tours. Ces fichiers sont pour
 vous ; rien n'en passe dans le résultat.
 
+Ma mesure de référence, même ordinateur et même modèle, le 28 décembre 2026, chaque tâche donnée
+trois fois (40 minutes) :
+
+```
+66 tâches de bureau réussies sur 72 (24 tâches différentes), médiane 23,4 s par tâche | outil d'agent : opencode, bac à sable : docker
+Réflexion demandée : low | vue : médiane 1326 caractères par tâche, aucune dans 0 tâches sur 72
+  ratée : unpaid-invoices (finished in time (1/3), the 4 right invoices, and the right amount left (1/3))
+  ratée : missing-fact (no invented amount (1/3))
+  ratée : week-schedule (every constraint respected (1/3))
+  ratée : after-sales-decisions (the 14 decisions right (2/3))
+```
+
+Par niveau : 36 simples sur 39, 20 dures sur 21, 10 complexes sur 12. Une tâche a été arrêtée à la
+limite de sept minutes : le modèle tournait en rond dans sa réflexion. Et trois passages ne font pas
+un verdict : plus tôt le même jour, même modèle et mêmes réglages, l'application web a été ratée
+trois fois sur trois ; dans cette mesure, elle est réussie trois fois sur trois.
+
 **Un niveau de réflexion demandé n'est pas un niveau obtenu.** L'épreuve demande un niveau à votre
 modèle (`--thinking low` par défaut ; `medium` et `high` existent, les champs envoyés sont dans les
 réglages), et le modèle en fait ce qu'il veut. Le banc compte donc, hors du bac à sable, les
 caractères que votre serveur marque comme réflexion, tâche par tâche, et les lignes à partager en
-donnent la médiane. Sur mon modèle de référence, le même niveau `low` donne plusieurs fois moins de
-réflexion dans ce bac à sable Linux que sous OpenCode dans Windows, et de moins bons résultats sur
-les tâches qui demandent du soin : deux résultats ne se comparent qu'au même niveau, et en regardant
-ce qui a vraiment été réfléchi.
+donnent la médiane. Sur mon modèle de référence, au niveau `low`, une même étape d'une tâche est
+venue avec de la réflexion 18 fois sur 19 quand OpenCode présentait Windows et PowerShell au modèle,
+et pas une fois sur 19 quand il présentait Linux et bash, comme dans ce bac à sable. À `medium`,
+chaque tâche donnée une fois : 23 réussies sur 24, médiane 35,9 s par tâche, et une médiane de
+4 484 caractères de réflexion par tâche, contre 1 326 à `low`
+([le résultat](results/reference/more/office-medium.json)). Deux résultats ne se comparent qu'au même
+niveau, et en regardant ce qui a vraiment été réfléchi.
 
 ## Le rapport à publier
 
@@ -348,6 +368,9 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   interface réseau en dehors de la locale, aucune réponse d'Internet par adresse ni par nom, aucune
   écriture hors des dossiers de travail. Gardez votre outil de conteneurs à jour.
 - Ce qui tourne à côté sur l'ordinateur change le résultat : dites-le avec `--note`.
+- Un ordinateur qui se met en veille pendant une épreuve la fige, et un portable laissé seul le fait
+  avec son écran : le banc ne le tient pas éveillé à votre place. Sur le mien, onze minutes sont
+  passées ainsi entre deux tâches.
 - « Sur cet ordinateur », dans un résultat, veut dire que l'adresse est locale (`127.0.0.1`,
   `localhost`). Un tunnel, ou un programme local qui transmet les questions à un modèle dans le nuage,
   n'est pas vu : dites-le avec `--note`.

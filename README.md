@@ -203,13 +203,32 @@ the same model does not succeed every time. `--traces my-traces` keeps, in a fol
 everything the agent tool did for each task (each command, each answer): the way to understand a task
 that failed or took a hundred turns. These files are for you; nothing of them goes into the result.
 
+My reference run, same computer and model, 28 December 2026, each task given three times (40 minutes):
+
+```
+66 of 72 office tasks done (24 different tasks), median 23.4 s per task | agent tool: opencode, sandbox: docker
+Thinking asked: low | seen: median 1326 characters per task, none at all in 0 of 72
+  not done: unpaid-invoices (finished in time (1/3), the 4 right invoices, and the right amount left (1/3))
+  not done: missing-fact (no invented amount (1/3))
+  not done: week-schedule (every constraint respected (1/3))
+  not done: after-sales-decisions (the 14 decisions right (2/3))
+```
+
+By level: 36 of 39 simple, 20 of 21 hard, 10 of 12 complex. One task was stopped at the seven-minute
+limit: the model went round in circles in its thinking. And three runs are not a verdict: earlier the
+same day, same model and same settings, the web application failed three times out of three; in this
+run it passed three times out of three.
+
 **A thinking level asked for is not a thinking level obtained.** The trial asks your model for a level
 (`--thinking low` by default, `medium` and `high` exist, the fields they send are in the settings),
 and the model does what it wants with it. The bench therefore counts, outside the sandbox, the
 characters your server marks as thinking, per task, and the lines to share give the median. On my
-reference model the same level `low` gives several times less thinking in this Linux sandbox than under
-OpenCode on Windows, and worse results on the tasks that need care: two results compare only at the
-same level, and with a look at what was really thought.
+reference model, at level `low`, one same step of a task came with thinking 18 times out of 19 when
+OpenCode presented Windows and PowerShell to the model, and not once in 19 when it presented Linux and
+bash, as in this sandbox. At `medium`, each task given once: 23 of 24 done, median 35.9 s per task,
+and a median of 4,484 characters of thinking per task, against 1,326 at `low`
+([the result](results/reference/more/office-medium.json)). Two results compare only at the same level,
+and with a look at what was really thought.
 
 ## The report to publish
 
@@ -323,6 +342,9 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   answer from the internet by address or by name, no writing outside the work folders. Keep your
   container tool up to date.
 - What else runs on the computer changes the result: say it with `--note`.
+- A computer that goes to sleep during a trial freezes it, and a laptop left alone does so with its
+  screen: the bench does not keep it awake for you. On mine, eleven minutes went by that way between
+  two tasks.
 - "On this computer" in a result means that the address is a local one (`127.0.0.1`, `localhost`). A
   tunnel, or a local program that passes the questions on to a model in the cloud, is not seen: say it
   with `--note`.

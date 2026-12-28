@@ -23,6 +23,7 @@ class FakeServer(BaseHTTPRequestHandler):
     listed: list = []        # the key of each request for the list of models
     model = "fake-model"
     redirects_to = None      # an address: every request is redirected there
+    thinks = ""              # what the model thinks before it answers, marked apart as a real server does
     counts_at_most = None    # a number of tokens: a longer text is shortened without a word, as some servers do
     error_in_answer = None   # a message: sent as an error in the middle of the answer
 
@@ -70,6 +71,8 @@ class FakeServer(BaseHTTPRequestHandler):
         if self.error_in_answer:
             self.wfile.write(f"data: {json.dumps({'error': {'code': 500, 'message': self.error_in_answer}})}\n\n".encode())
             return
+        if self.thinks:
+            self.wfile.write(f"data: {json.dumps({'choices': [{'delta': {'reasoning_content': self.thinks}}]})}\n\n".encode())
         for word in words[:body["max_tokens"]]:
             event = {"choices": [{"delta": {"content": word + " "}}]}
             self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
@@ -96,6 +99,7 @@ class ServerTest(unittest.TestCase):
         FakeServer.limit, FakeServer.finds_the_fact, FakeServer.reads_images = 10 ** 9, True, True
         FakeServer.answers, FakeServer.seen, FakeServer.listed, FakeServer.model = {}, [], [], "fake-model"
         FakeServer.redirects_to = FakeServer.counts_at_most = FakeServer.error_in_answer = None
+        FakeServer.thinks = ""
 
     def bench(self, trial, *arguments, folder=None):
         """Runs `python bench.py <trial>` against the fake server. Returns (exit code, output, errors, result folder)."""

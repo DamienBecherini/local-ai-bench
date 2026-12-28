@@ -56,7 +56,7 @@ def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: Age
     box = sandbox.open()
     try:
         box.put(task.files)
-        started = time.perf_counter()
+        started, thought = time.perf_counter(), candidate.thought()
         outcome = agent.work(box, task.prompt, box.door(answer), model, settings["seconds"])
         seconds = round(time.perf_counter() - started, 1)
         if trouble:
@@ -73,7 +73,8 @@ def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: Age
         criteria.append(("finished in time", False, f"stopped at {settings['seconds']} s"))
     result = {"id": task.id, "level": task.level, "done": all(passed is not False for _, passed, _ in criteria),
               "criteria": [{"name": name, "passed": passed} for name, passed, _ in criteria], "seconds": seconds,
-              "turns": outcome.turns, "tools": outcome.tools, "tokens_written": outcome.tokens_written, "tokens_read": outcome.tokens_read}
+              "turns": outcome.turns, "tools": outcome.tools, "tokens_written": outcome.tokens_written, "tokens_read": outcome.tokens_read,
+              "thinking_seen": candidate.thought() - thought}  # characters, counted outside the sandbox
     return result, criteria, outcome.trace
 
 
@@ -151,6 +152,10 @@ def lines(document: dict, words: dict) -> list[str]:
                                        time=duration(statistics.median(result["seconds"] for result in document["results"]), words),
                                        agent=document.get("agent", {}).get("adapter", "?"),
                                        sandbox=document.get("sandbox", {}).get("adapter", "?"))]
+    seen = [result["thinking_seen"] for result in document["results"] if "thinking_seen" in result]
+    if seen:
+        out.append(words["office_thinking" if any(seen) else "office_no_thinking"].format(
+            level=document["settings"]["thinking"], characters=round(statistics.median(seen)), none=seen.count(0), given=len(seen)))
     if document["settings"].get("skipped"):
         out.append(words["office_skipped_line"].format(names=", ".join(document["settings"]["skipped"])))
     for name, task in total.items():

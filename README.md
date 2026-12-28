@@ -203,6 +203,14 @@ the same model does not succeed every time. `--traces my-traces` keeps, in a fol
 everything the agent tool did for each task (each command, each answer): the way to understand a task
 that failed or took a hundred turns. These files are for you; nothing of them goes into the result.
 
+**A thinking level asked for is not a thinking level obtained.** The trial asks your model for a level
+(`--thinking low` by default, `medium` and `high` exist, the fields they send are in the settings),
+and the model does what it wants with it. The bench therefore counts, outside the sandbox, the
+characters your server marks as thinking, per task, and the lines to share give the median. On my
+reference model the same level `low` gives several times less thinking in this Linux sandbox than under
+OpenCode on Windows, and worse results on the tasks that need care: two results compare only at the
+same level, and with a look at what was really thought.
+
 ## The report to publish
 
 ```powershell

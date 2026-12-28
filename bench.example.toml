@@ -21,6 +21,8 @@ engine = ""                        # what serves the model, for your result: "ll
 [candidate.thinking]
 off = { chat_template_kwargs = { enable_thinking = false } }
 low = { reasoning_effort = "low" }
+medium = { reasoning_effort = "medium" }
+high = { reasoning_effort = "high" }
 
 # Fields added to every request, whatever the trial. Empty by default.
 [candidate.extra]

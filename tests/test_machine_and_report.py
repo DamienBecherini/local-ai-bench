@@ -77,7 +77,7 @@ class Settings(unittest.TestCase):
     def test_a_thinking_level_is_replaced_whole_and_the_others_stay(self):
         settings = self.load('[candidate.thinking]\noff = { reasoning_effort = "none" }\nhigh = { reasoning_effort = "high" }\n')
         self.assertEqual(settings["candidate"]["thinking"], {"off": {"reasoning_effort": "none"}, "low": {"reasoning_effort": "low"},
-                                                             "high": {"reasoning_effort": "high"}})
+                                                             "medium": {"reasoning_effort": "medium"}, "high": {"reasoning_effort": "high"}})
         self.assertEqual(config.DEFAULTS["candidate"]["thinking"]["off"], {"chat_template_kwargs": {"enable_thinking": False}})
 
     def test_the_example_file_is_the_defaults(self):

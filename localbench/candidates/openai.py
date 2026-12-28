@@ -23,6 +23,7 @@ from typing import Iterator
 from ..ports import Chunk, Refused, Request, SettingsError
 
 TIMEOUT_SECONDS = 3600
+THINKING_FIELDS = ("reasoning_content", "reasoning")  # where a server puts what the model thought, in a piece of answer
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
@@ -34,6 +35,18 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def thinking_in(line: bytes) -> int:
+    """How many characters of thinking one line of an answer carries (a line of a stream, or a whole answer)."""
+    if b'"reasoning' not in line:
+        return 0
+    try:
+        answer = json.loads(line.removeprefix(b"data:"))
+        parts = [choice.get("delta") or choice.get("message") or {} for choice in answer.get("choices") or []]
+    except (ValueError, AttributeError):
+        return 0
+    return sum(len(part[field]) for part in parts for field in THINKING_FIELDS if isinstance(part.get(field), str))
+
+
 class OpenAICompatible:
     def __init__(self, settings: dict):
         self.base = settings["url"].rstrip("/").removesuffix("/v1")
@@ -41,6 +54,7 @@ class OpenAICompatible:
         self.key_env = settings.get("key_env") or ""
         self.thinking = settings.get("thinking") or {}
         self.extra = settings.get("extra") or {}
+        self.thinking_seen = 0  # characters of thinking in the answers passed to an agent tool, see thought()
         address = urllib.parse.urlsplit(self.base)
         if address.scheme not in ("http", "https") or not address.hostname:  # urllib would also open file:// and ftp://
             raise SettingsError(f"'{settings['url']}' is not an http:// or https:// address")
@@ -71,7 +85,19 @@ class OpenAICompatible:
             answer = self.send(path, body if method == "POST" else None, content_type or "application/json")
         except Refused as refused:
             return refused.status, "application/json", iter([refused.body.encode()])
-        return answer.status, answer.headers.get("Content-Type") or "application/json", iter(lambda: answer.read1(65536), b"")
+        return answer.status, answer.headers.get("Content-Type") or "application/json", self.watched(iter(lambda: answer.read1(65536), b""))
+
+    def watched(self, pieces: Iterator[bytes]) -> Iterator[bytes]:
+        """The pieces of an answer, passed on untouched, while the thinking they carry is counted."""
+        waiting = b""
+        for piece in pieces:
+            *lines, waiting = (waiting + piece).split(b"\n")
+            self.thinking_seen += sum(thinking_in(line) for line in lines)
+            yield piece
+        self.thinking_seen += thinking_in(waiting)
+
+    def thought(self) -> int:
+        return self.thinking_seen
 
     def level(self, thinking: str | None) -> dict:
         """The fields that tell this server to think that much."""
@@ -142,7 +168,7 @@ class OpenAICompatible:
                         raise Refused(code if isinstance(code, int) else 500, str(error.get("message") or error))
                     delta = (event.get("choices") or [{}])[0].get("delta") or {}
                     yield Chunk(text=delta.get("content") or "",
-                                thinking=bool(delta.get("reasoning_content") or delta.get("reasoning")),
+                                thinking=any(delta.get(field) for field in THINKING_FIELDS),
                                 usage=event.get("usage") or {})
             except http.client.HTTPException as error:
                 raise OSError(f"the answer was cut ({error!r})") from None

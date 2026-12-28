@@ -58,6 +58,8 @@
  "office_not_done": "RATÉE",
  "office_criterion": "  raté : {name} : {detail}",
  "office_line": "{done} tâches de bureau réussies sur {given} ({tasks} tâches différentes), médiane {time} par tâche | outil d'agent : {agent}, bac à sable : {sandbox}",
+ "office_thinking": "Réflexion demandée : {level} | vue : médiane {characters} caractères par tâche, aucune dans {none} tâches sur {given}",
+ "office_no_thinking": "Réflexion demandée : {level} | aucune vue en {given} tâches : le modèle n'a pas réfléchi, ou ce serveur ne sépare pas sa réflexion de la réponse",
  "office_missed": "  ratée : {name} ({criteria})",
  "office_failed": "Erreur, arrêt ici ({error})",
  "office_skipped_line": "Sautées, le bac à sable n'a pas ce qu'elles demandent : {names}",

@@ -220,6 +220,15 @@ votre ordinateur, tout ce que l'outil d'agent a fait pour chaque tâche (chaque 
 réponse) : le moyen de comprendre une tâche ratée, ou réussie en cent tours. Ces fichiers sont pour
 vous ; rien n'en passe dans le résultat.
 
+**Un niveau de réflexion demandé n'est pas un niveau obtenu.** L'épreuve demande un niveau à votre
+modèle (`--thinking low` par défaut ; `medium` et `high` existent, les champs envoyés sont dans les
+réglages), et le modèle en fait ce qu'il veut. Le banc compte donc, hors du bac à sable, les
+caractères que votre serveur marque comme réflexion, tâche par tâche, et les lignes à partager en
+donnent la médiane. Sur mon modèle de référence, le même niveau `low` donne plusieurs fois moins de
+réflexion dans ce bac à sable Linux que sous OpenCode dans Windows, et de moins bons résultats sur
+les tâches qui demandent du soin : deux résultats ne se comparent qu'au même niveau, et en regardant
+ce qui a vraiment été réfléchi.
+
 ## Le rapport à publier
 
 ```powershell

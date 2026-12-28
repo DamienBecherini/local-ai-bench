@@ -71,6 +71,11 @@ class Candidate(Protocol):
         and so is the way this server is told to think (`thinking`: a level name, as in Request). An error
         of the model is an answer like another: it is returned, not raised."""
 
+    def thought(self) -> int:
+        """How many characters of thinking the answers passed by forward() have carried so far: what the
+        server marks as thinking, apart from the answer. A trial reads it before and after a task, because a
+        level that was asked for is not a level that was obtained: a model may skip its thinking."""
+
     def stream(self, request: Request) -> Iterator[Chunk]:
         """Sends the question and yields the answer piece by piece. Raises Refused or OSError."""
 

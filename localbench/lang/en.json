@@ -58,6 +58,8 @@
  "office_not_done": "NOT done",
  "office_criterion": "  failed: {name}: {detail}",
  "office_line": "{done} of {given} office tasks done ({tasks} different tasks), median {time} per task | agent tool: {agent}, sandbox: {sandbox}",
+ "office_thinking": "Thinking asked: {level} | seen: median {characters} characters per task, none at all in {none} of {given}",
+ "office_no_thinking": "Thinking asked: {level} | none seen in {given} tasks: the model did not think, or this server does not mark its thinking apart",
  "office_missed": "  not done: {name} ({criteria})",
  "office_failed": "Error, stopped here ({error})",
  "office_skipped_line": "Skipped, the sandbox does not hold what they need: {names}",

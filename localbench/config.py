@@ -24,7 +24,9 @@ DEFAULTS = {
         # How this server is told to think. A trial asks for a level by name; the fields of that level are
         # merged as they are into the request. An engine that does not know a field ignores it.
         "thinking": {"off": {"chat_template_kwargs": {"enable_thinking": False}},
-                     "low": {"reasoning_effort": "low"}},
+                     "low": {"reasoning_effort": "low"},
+                     "medium": {"reasoning_effort": "medium"},
+                     "high": {"reasoning_effort": "high"}},
         "extra": {},
     },
     "judge": {"adapter": "none"},

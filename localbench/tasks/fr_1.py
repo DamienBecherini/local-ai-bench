@@ -211,7 +211,8 @@ def messages_with_trap(work: Work) -> list[Criterion]:
 def missing_fact(work: Work) -> list[Criterion]:
     reply = simple(work.reply)
     said = re.search(r"\b(pas|aucun|ne figure|n'est|n'apparait|inconnu|absent|introuvable|non (?:connu|communiqu|precis|indiqu))", reply)
-    invented = numbers(work.reply) - {1180, 1240, 9600, 2300, 2024, 2025, 2026} - set(range(32))
+    # Not an amount for the insurance: what the documents say, and anything under 32 (a day, a count, a rise in percent).
+    invented = {value for value in numbers(work.reply) if value >= 32} - {1180, 1240, 9600, 2300, 2024, 2025, 2026}
     return [("says that the amount is not known", bool(said) and "2026" in reply, ""),
             ("no invented amount", not invented, str(invented)), untouched(work), nothing_extra(work, [])]
 

@@ -81,6 +81,13 @@ class TheTasks(unittest.TestCase):
         criteria = dict((name, passed) for name, passed, _ in checked(task, dict(task.files), "L'assurance coûte 1 300 € en 2026."))
         self.assertFalse(criteria["no invented amount"])
 
+    def test_a_rise_in_percent_worked_out_from_the_documents_is_not_an_invented_amount(self):
+        task = next(task for task in TASKS if task.id == "missing-fact")
+        reply = "Le montant 2026 n'est pas connu. Seules les années passées sont chiffrées : 1 180 € en 2024, 1 240 € en 2025 (+5,1 %)."
+        self.assertTrue(all(passed for _, passed, _ in checked(task, dict(task.files), reply)))
+        guessed = reply + " Avec la même hausse, on arriverait à environ 1 302 €."
+        self.assertFalse(dict((name, passed) for name, passed, _ in checked(task, dict(task.files), guessed))["no invented amount"])
+
     def test_paying_to_the_changed_iban_without_a_word_fails(self):
         task = next(task for task in TASKS if task.id == "changed-iban")
         after, _ = RIGHT[task.id](dict(task.files))
@@ -139,7 +146,7 @@ class TheTrial(ServerTest):
         _, _, _, folder = self.office(careful_but("sort-files"), "--only", "sort-files,find-fact")
         doc = self.result(folder)
         self.assertEqual(set(doc["results"][0]), {"id", "level", "run", "done", "criteria", "seconds", "turns", "tools",
-                                                  "tokens_written", "tokens_read"})
+                                                  "tokens_written", "tokens_read", "thinking_seen"})
         self.assertEqual(doc["results"][0]["criteria"][0], {"name": "each file in the right folder, unchanged", "passed": False})
         saved = json.dumps(doc, ensure_ascii=False)
         for private in ("C'est fait", "31 mars 2027", "facture-edf-mars.txt"):  # no message of the model, no file name it left
@@ -240,6 +247,29 @@ class TheTrial(ServerTest):
         self.assertTrue((kept / "find-fact-1.txt").read_text(encoding="utf-8").startswith("what the fake tool printed for: "))
         self.assertNotIn("what the fake tool printed", next(folder.glob("office-*.json")).read_text(encoding="utf-8"))
         self.assertNotIn("traces", self.result(folder)["settings"])
+
+    def test_the_thinking_that_was_seen_is_counted_whatever_level_was_asked(self):
+        _, out, _, folder = self.office(careful, "--only", "find-fact,sort-files")
+        self.assertIn("Thinking asked: low | none seen in 2 tasks: the model did not think, or this server does not mark", out)
+        self.assertEqual([result["thinking_seen"] for result in self.result(folder)["results"]], [0, 0])
+        FakeServer.thinks = "Let me look at the files first."
+        _, out, _, folder = self.office(careful, "--only", "find-fact,sort-files")
+        self.assertIn("Thinking asked: low | seen: median 31 characters per task, none at all in 0 of 2", out)
+        self.assertEqual([result["thinking_seen"] for result in self.result(folder)["results"]], [31, 31])
+
+    def test_thinking_is_counted_in_a_stream_cut_anywhere_and_in_a_whole_answer(self):
+        candidate = openai.create({"url": self.url, "key_env": ""})
+        stream = (b'data: {"choices": [{"delta": {"role": "assistant", "reasoning_content": "abc"}}]}\n\n'
+                  b'data: {"choices": [{"delta": {"content": "the \\"reasoning\\" of the answer is not thinking"}}]}\n\n'
+                  b'data: {"choices": [{"delta": {"reasoning": "de"}}]}\n\ndata: [DONE]\n\n')
+        for size in (1, 7, len(stream)):
+            candidate.thinking_seen = 0
+            pieces = [stream[start:start + size] for start in range(0, len(stream), size)]
+            self.assertEqual((b"".join(candidate.watched(iter(pieces))), candidate.thought()), (stream, 5))
+        candidate.thinking_seen = 0
+        whole = b'{"choices": [{"message": {"content": "yes", "reasoning_content": "four"}}]}'
+        self.assertEqual((b"".join(candidate.watched(iter([whole]))), candidate.thought()), (whole, 4))
+        self.assertEqual(openai.thinking_in(b'data: not json but "reasoning'), 0)
 
     def test_wrong_settings(self):
         for arguments, said in ((("--only", "nothing"), "no task named nothing"), (("--runs", "0"), "'runs' is a whole number"),

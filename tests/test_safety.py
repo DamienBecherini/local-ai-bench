@@ -73,6 +73,10 @@ class Settings(ServerTest):
             code, _, err, _ = self.with_settings(f'[candidate]\nadapter = "{name}"\n')
             self.assertEqual(code, 2, name)
             self.assertIn("adapter", err)
+        for name in ("inside", "reading"):  # files of the folder of the sandboxes that are no adapter
+            code, _, err, _ = self.with_settings(f'[sandbox]\nadapter = "{name}"\n', "office")
+            self.assertEqual(code, 2, name)
+            self.assertIn(f"no adapter named '{name}' in localbench/sandboxes/", err)
 
     def test_a_set_of_documents_is_a_folder_of_data(self):
         for name in ("nothing", "../vision/fr-1", "fr-1/images"):

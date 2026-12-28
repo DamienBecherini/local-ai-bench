@@ -25,21 +25,17 @@ from __future__ import annotations
 import io
 import subprocess
 import tarfile
-import threading
 import uuid
 from pathlib import Path
 
 from ..door import Answer, Door
 from ..ports import SettingsError
+from .reading import CUT, MOST_BYTES_OUT, MOST_ERRORS, MOST_PRINTED, watch  # noqa: F401 (MOST_ERRORS: named by the tests)
 
 DEFAULTS = {"command": ["docker"], "image": "local-ai-bench-office", "memory": "4g", "cpus": 4, "processes": 512, "lifetime": 7200}
 USER, HOME, WORK = "1000:1000", "/home/bench", "/work"
 INSIDE = Path(__file__).with_name("inside.py")
 DOOR_PORT = 8080
-MOST_BYTES_OUT = 200 * 2 ** 20  # what a task leaves is small; the bench stops reading the files past this
-MOST_PRINTED = 20 * 2 ** 20  # what an agent tool prints for one task is a few hundred kilobytes
-MOST_ERRORS = 64 * 2 ** 10
-CUT = "\n[the bench stopped reading: too much was printed]\n"
 # How each container tool is asked for a folder that lives in memory and belongs to the user of the sandbox.
 # The tool is known by its name in the command; one that is not listed is given the words of Docker.
 FOLDERS = {"docker": ["--tmpfs", "{path}:exec,size=512m,uid={uid},gid={gid},mode=700"],
@@ -84,51 +80,7 @@ def bounded(command: list[str], given: bytes | None = None, seconds: float = 120
     most = MOST_PRINTED if most is None else most
     process = subprocess.Popen(command, stdin=subprocess.PIPE if given is not None else subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT if together else subprocess.PIPE)
-    stopped, errors = threading.Event(), bytearray()
-
-    def stop() -> None:
-        stopped.set()
-        process.kill()
-
-    def feed() -> None:
-        try:
-            process.stdin.write(given)
-            process.stdin.close()
-        except (OSError, ValueError):
-            pass  # the program went away before it read everything
-
-    def listen() -> None:
-        while piece := process.stderr.read(65536):
-            errors.extend(piece[:max(0, MOST_ERRORS - len(errors))])  # the rest is read and dropped
-
-    late = threading.Timer(seconds, stop)
-    late.start()
-    helpers = [threading.Thread(target=work, daemon=True) for work, wanted in ((feed, given is not None), (listen, not together)) if wanted]
-    for helper in helpers:
-        helper.start()
-    printed, cut = bytearray(), False
-    try:
-        while piece := process.stdout.read(65536):
-            if len(printed) + len(piece) > most:
-                printed.extend(piece[:most - len(printed)])
-                cut = True
-                stop()
-                break
-            printed.extend(piece)
-    finally:
-        late.cancel()
-        if process.poll() is None and (cut or stopped.is_set()):
-            process.kill()
-        process.wait()
-        for helper in helpers:
-            helper.join(5)
-        for pipe in (process.stdin, process.stdout, process.stderr):
-            if pipe:
-                try:
-                    pipe.close()
-                except (OSError, ValueError):
-                    pass
-    return (None if stopped.is_set() else process.returncode), bytes(printed), bytes(errors), cut
+    return watch(process, given, seconds, most)
 
 
 class Container:

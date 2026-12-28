@@ -21,9 +21,12 @@ def adapter(kind: str, name) -> object:
     if not isinstance(name, str) or not name.isidentifier():
         raise SettingsError(f"'{name}' is not the name of an adapter (a file of localbench/{kind}/)")
     try:
-        return importlib.import_module(f"{__package__}.{kind}.{name}")
+        module = importlib.import_module(f"{__package__}.{kind}.{name}")
     except ModuleNotFoundError:
-        raise SettingsError(f"no adapter named '{name}' in localbench/{kind}/") from None
+        module = None
+    if not hasattr(module, "create"):  # absent, or a file of that folder that is no adapter
+        raise SettingsError(f"no adapter named '{name}' in localbench/{kind}/")
+    return module
 
 
 def parser() -> argparse.ArgumentParser:

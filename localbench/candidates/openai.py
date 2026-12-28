@@ -12,6 +12,7 @@ from the [candidate] table of the configuration:
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import os
 import urllib.error
@@ -25,6 +26,14 @@ TIMEOUT_SECONDS = 3600
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The key and the documents go to the address the person gave and nowhere else: a redirection is
+    not followed (urllib would carry the key to the new address), it comes back as an error."""
+
+    def redirect_request(self, *_, **__):
+        return None
+
+
 class OpenAICompatible:
     def __init__(self, settings: dict):
         self.base = settings["url"].rstrip("/").removesuffix("/v1")
@@ -32,27 +41,47 @@ class OpenAICompatible:
         self.key_env = settings.get("key_env") or ""
         self.thinking = settings.get("thinking") or {}
         self.extra = settings.get("extra") or {}
+        address = urllib.parse.urlsplit(self.base)
+        if address.scheme not in ("http", "https") or not address.hostname:  # urllib would also open file:// and ftp://
+            raise SettingsError(f"'{settings['url']}' is not an http:// or https:// address")
+        self.encrypted, self.local = address.scheme == "https", address.hostname in LOCAL_HOSTS
+        # A server on this computer is reached directly: a proxy set for the system would receive the key
+        # and the documents, and could not reach 127.0.0.1 anyway. Another computer is reached as the system says.
+        self.opener = urllib.request.build_opener(*[NoRedirect()] + ([urllib.request.ProxyHandler({})] if self.local else []))
+
+    def key(self) -> str:
+        key = os.environ.get(self.key_env, "").strip() if self.key_env else ""
+        if any(letter.isspace() or not letter.isprintable() for letter in key):  # said without showing the key
+            raise SettingsError(f"the key in {self.key_env} holds a space or a line break: set this variable again")
+        return key
+
+    def cautions(self) -> list[str]:
+        return ["key_in_clear"] if self.key() and not self.encrypted and not self.local else []
 
     def open(self, path: str, body: dict | None = None):
         headers = {"Content-Type": "application/json"}
-        if self.key_env and os.environ.get(self.key_env):
-            headers["Authorization"] = "Bearer " + os.environ[self.key_env].strip()
+        if self.key():
+            headers["Authorization"] = "Bearer " + self.key()
         data = json.dumps(body).encode() if body is not None else None
         try:
-            return urllib.request.urlopen(urllib.request.Request(self.base + path, data, headers), timeout=TIMEOUT_SECONDS)
+            return self.opener.open(urllib.request.Request(self.base + path, data, headers), timeout=TIMEOUT_SECONDS)
         except urllib.error.HTTPError as error:
+            if 300 <= error.code < 400:
+                where = error.headers.get("Location") or "another address"
+                raise Refused(error.code, f"the server redirects to {where}: if it is yours, give that address with --url") from None
             raise Refused(error.code, error.read().decode("utf-8", "replace")) from None
+        except http.client.HTTPException as error:
+            raise OSError(f"the server did not answer in HTTP ({error!r})") from None
 
     def model_name(self) -> str:
         if not self.model:
             with self.open("/v1/models") as answer:
                 models = json.load(answer).get("data") or []
-            self.model = models[0]["id"] if models else ""
+            self.model = str(models[0].get("id") or "") if models and isinstance(models[0], dict) else ""
         return self.model
 
     def describe(self) -> dict:
-        host = urllib.parse.urlsplit(self.base).hostname or ""
-        return {"adapter": "openai", "model": self.model, "place": "local" if host in LOCAL_HOSTS else "remote"}
+        return {"adapter": "openai", "model": self.model, "place": "local" if self.local else "remote"}
 
     def body(self, request: Request) -> dict:
         content: str | list = request.prompt
@@ -72,15 +101,22 @@ class OpenAICompatible:
 
     def stream(self, request: Request) -> Iterator[Chunk]:
         with self.open("/v1/chat/completions", self.body(request)) as answer:
-            for raw in answer:
-                line = raw.decode("utf-8", "replace").strip()
-                if not line.startswith("data:") or line == "data: [DONE]":
-                    continue
-                event = json.loads(line[5:])
-                delta = (event.get("choices") or [{}])[0].get("delta") or {}
-                yield Chunk(text=delta.get("content") or "",
-                            thinking=bool(delta.get("reasoning_content") or delta.get("reasoning")),
-                            usage=event.get("usage") or {})
+            try:
+                for raw in answer:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:") or line == "data: [DONE]":
+                        continue
+                    event = json.loads(line[5:])
+                    if event.get("error"):  # an error sent in the middle of the answer is not an empty answer
+                        error = event["error"] if isinstance(event["error"], dict) else {"message": event["error"]}
+                        code = error.get("code")
+                        raise Refused(code if isinstance(code, int) else 500, str(error.get("message") or error))
+                    delta = (event.get("choices") or [{}])[0].get("delta") or {}
+                    yield Chunk(text=delta.get("content") or "",
+                                thinking=bool(delta.get("reasoning_content") or delta.get("reasoning")),
+                                usage=event.get("usage") or {})
+            except http.client.HTTPException as error:
+                raise OSError(f"the answer was cut ({error!r})") from None
 
 
 def create(settings: dict) -> OpenAICompatible:

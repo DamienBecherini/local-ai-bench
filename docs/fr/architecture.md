@@ -59,13 +59,13 @@ l'épreuve `office`. Pas encore écrit.
 ## Ajouter un adaptateur de candidat
 
 1. Créez `localbench/candidates/<nom>.py` avec une fonction `create(settings)` qui rend un objet doté
-   des trois méthodes de `Candidate`. `settings` est la table `[candidate]` des réglages.
+   des méthodes de `Candidate`. `settings` est la table `[candidate]` des réglages.
 2. Traduisez une `Request` (texte, images, maximum de jetons, température, niveau de réflexion) en un
    appel à votre outil, et rendez un `Chunk` pour chaque morceau reçu : son texte, si c'était de la
    réflexion, et les comptes de jetons quand l'outil les donne.
 3. Utilisez-le : `adapter = "<nom>"` dans `bench.toml`.
 
-[candidates/openai.py](../../localbench/candidates/openai.py) fait environ quatre-vingt-dix lignes et
+[candidates/openai.py](../../localbench/candidates/openai.py) fait une centaine de lignes et
 peut servir de modèle.
 
 ## Ajouter une épreuve

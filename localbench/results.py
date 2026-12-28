@@ -10,14 +10,27 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
 from . import NAME, VERSION
 
+MODEL_FILES = (".gguf", ".ggml", ".bin", ".safetensors")
+
+
+def public_model(name: str) -> str:
+    """The model name as it is written in a result. Some servers name a model by the path of its file,
+    and a path holds the name of somebody's folder: only the file name is kept. A name such as
+    "publisher/model" is not a path and stays whole."""
+    is_path = "\\" in name or name.startswith(("/", "~", ".")) or re.match(r"[A-Za-z]:[\\/]", name) \
+        or name.lower().endswith(MODEL_FILES)
+    return re.split(r"[\\/]", name.rstrip("\\/"))[-1] if is_path else name
+
 
 def document(trial: str, machine: dict, candidate: dict, note: str, outcome: dict) -> dict:
     now = datetime.now()
+    candidate = {**candidate, "model": public_model(str(candidate.get("model") or ""))}
     return {"bench": {"name": NAME, "version": VERSION, "trial": trial, "date": f"{now:%Y-%m-%d}", "time": f"{now:%H:%M}"},
             "machine": machine, "candidate": candidate, "judge": None, "note": note,
             "settings": outcome["settings"], "complete": outcome["complete"], "results": outcome["results"]}
@@ -86,12 +99,20 @@ def read(path: Path) -> dict | None:
     return doc if isinstance(doc, dict) and isinstance(doc.get("bench"), dict) and "trial" in doc["bench"] else None
 
 
-def latest(folder: Path) -> dict[str, dict]:
-    """The most recent result of each trial found in a folder."""
+def whole(doc: dict) -> bool:
+    """Has the parts every result holds: a file written by hand or by something else may not."""
+    return (isinstance(doc.get("machine"), dict) and isinstance(doc["machine"].get("gpu"), list)
+            and isinstance(doc.get("candidate"), dict) and isinstance(doc["candidate"].get("model"), str)
+            and isinstance(doc.get("settings"), dict) and isinstance(doc.get("results"), list)
+            and isinstance(doc["bench"].get("date"), str))
+
+
+def latest(folder: Path, keep=lambda doc: True) -> dict[str, dict]:
+    """The most recent result of each trial found in a folder, among those `keep` accepts."""
     found: dict[str, dict] = {}
     for path in sorted(folder.glob("*.json")):
         doc = read(path)
-        if doc:
+        if doc and keep(doc):
             key = (doc["bench"]["date"], doc["bench"].get("time", ""))
             previous = found.get(doc["bench"]["trial"])
             if not previous or key >= (previous["bench"]["date"], previous["bench"].get("time", "")):

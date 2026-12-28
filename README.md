@@ -13,7 +13,8 @@ material for everybody, so that results from different computers can be compared
 | `office` | Whether it can work as an agent on office files | not published yet |
 
 - Python and its standard library only: nothing to install.
-- It talks only to the server you name. Nothing is sent anywhere else.
+- It talks only to the server you name. Nothing is sent anywhere else: a redirection is not followed,
+  and a server on your computer is reached without going through a proxy.
 - Invented material only: none of your documents is read.
 - One command makes a page to publish, with what is needed to compare: system, graphics card and
   its memory, RAM, processor, model, engine, settings.
@@ -37,8 +38,8 @@ Windows, in PowerShell:
 
 ```powershell
 cd $HOME\Documents
-Invoke-WebRequest https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip -OutFile local-ai-bench.zip
-Expand-Archive local-ai-bench.zip -DestinationPath .
+Invoke-WebRequest https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip -OutFile local-ai-bench.zip -UseBasicParsing
+Expand-Archive local-ai-bench.zip -DestinationPath . -Force
 cd local-ai-bench-main
 python bench.py speed --url http://127.0.0.1:8080 --engine "name and version of what serves your model"
 python bench.py vision --url http://127.0.0.1:8080 --engine "name and version of what serves your model"
@@ -50,7 +51,7 @@ Linux or macOS:
 ```bash
 cd ~
 curl -L -o local-ai-bench.zip https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip
-unzip local-ai-bench.zip
+python3 -m zipfile -e local-ai-bench.zip .
 cd local-ai-bench-main
 python3 bench.py speed --url http://127.0.0.1:8080 --engine "name and version of what serves your model"
 python3 bench.py vision --url http://127.0.0.1:8080 --engine "name and version of what serves your model"
@@ -95,6 +96,8 @@ python bench.py speed --url http://127.0.0.1:8080 --steps 100000,200000 --pause 
 
 It takes several minutes and heats the computer: `--pause 20` rests 20 seconds between two sizes. If a
 size is larger than the context window of the server, the run stops there and keeps what was measured.
+Some servers shorten the text instead of refusing it: the bench sees that the server counted far fewer
+tokens than it was sent, says so, and does not keep that size.
 
 How it measures:
 
@@ -161,8 +164,10 @@ It gathers the most recent result of each trial found in `my-results` into one M
 
 To publish: paste the report in an issue of this repository, or add your `.json` files to
 `results/community/` in a pull request. Read it first. It holds hardware names and numbers: no user
-name, no computer name, no file path. The vision result also holds the answers of the model, about the
-invented documents only; the speed result holds no answer.
+name, no computer name, no file path (when your server names the model by the path of its file, only
+the file name is kept). What you type in `--engine` and `--note` is written as you typed it. The vision
+result also holds the answers of the model, about the invented documents only; the speed result holds
+no answer.
 
 ## Settings
 
@@ -183,11 +188,16 @@ Everything can also be written in a file: copy [bench.example.toml](bench.exampl
 `bench.toml` and keep what you change.
 
 **A server that asks for a key**: put the key in the environment variable `BENCH_API_KEY` (or name
-another variable with `key_env`). The key is never written to a result.
+another variable with `key_env`). The key is never written to a result. It is sent to the address you
+give and nowhere else; if that address is on another computer and starts with `http://`, the key
+travels unencrypted, and the bench tells you so. A `bench.toml` says where your key is sent: write your
+own, do not run the bench with one you were given.
 
 **An engine that switches thinking another way.** A trial asks for a thinking level by its name; the
-`[candidate.thinking]` table says which fields that level adds to the request. The defaults suit
-llama.cpp and its relatives. Another engine is a few lines of settings, not a change in the code:
+`[candidate.thinking]` table says which fields that level adds to the request. The defaults are the
+ones I tried, with PolyStrata only. If your engine ignores them, "without thinking" and "short
+thinking" give about the same times: look at it before comparing. Another
+engine is a few lines of settings, not a change in the code:
 
 ```toml
 [candidate.thinking]
@@ -216,18 +226,24 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   Graphics cards other than NVIDIA are read from the system (Windows registry, `/sys` on Linux,
   `system_profiler` on macOS) and I could not try any: check with `python bench.py machine`, and give
   the name with `--gpu` if it is wrong. A Mac with an Apple chip has no separate graphics memory.
-- Speeds vary from one run to the next. On my laptop, the same morning, the writing speed at 8,000
+- Speeds vary from one run to the next. On my laptop, the same day, the writing speed at 8,000
   tokens went from 69 to 95 tokens per second, and at 60,000 tokens it was 87, then 64 right after
   seven minutes of another trial. The waits stayed within 1.5 seconds. Run a trial twice before
   concluding, with a rest between two trials.
 - `speed` measures speed, not the quality of the answers. The hidden fact only shows that the model
   really read the middle of the text.
-- `vision` says whether the right value is in the answer. It does not see a wrong value written next
-  to it, and it says nothing of the layout or the style. The documents are clean renderings and two
+- `vision` says whether the right value is in the answer, and nothing more. It does not see a wrong
+  value written next to it, nor a right value given the wrong meaning: an answer that names the
+  highest month as the lowest, or that lists every line of a table without choosing, still counts. I
+  read the answers of my reference run on those documents: they are right. Read yours, they are in the
+  `.json` file. It says nothing of the layout or the style either. The documents are clean renderings and two
   degraded copies, not real scans; the handwriting is a font. Ten documents are a small sample.
 - The documents and the questions of `vision` are in French. A model weaker in French is at a
   disadvantage that has nothing to do with its eyes.
 - What else runs on the computer changes the result: say it with `--note`.
+- "On this computer" in a result means that the address is a local one (`127.0.0.1`, `localhost`). A
+  tunnel, or a local program that passes the questions on to a model in the cloud, is not seen: say it
+  with `--note`.
 
 ## Tests
 
@@ -235,7 +251,7 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 python -m unittest
 ```
 
-More than 40 tests, against a fake server: no model and no graphics card needed. One of them compares
+More than 50 tests, against a fake server: no model and no graphics card needed. One of them compares
 what the speed trial sends with values frozen from version 0.1.0, which made the reference run.
 
 ## Licence

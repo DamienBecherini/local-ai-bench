@@ -26,7 +26,9 @@ MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 def load(name: str) -> dict:
     """The set of documents, with each image read and checked against its fingerprint: everybody shows
     the model the same pixels."""
-    folder = DATA / name
+    folder = DATA / str(name)
+    if Path(str(name)).name != name or not (folder / "cases.json").is_file():  # a name, not a path: the sets live in data/vision/
+        raise SettingsError(f"no set of documents named '{name}' in data/vision/")
     data = json.loads((folder / "cases.json").read_text(encoding="utf-8"))
     for case in data["cases"]:
         path = folder / case["image"]
@@ -47,7 +49,7 @@ def settings_from(options) -> dict:
     given = {}
     if options.thinking:
         given["thinking"] = [level.strip() for level in options.thinking.split(",") if level.strip()]
-    if options.runs:
+    if options.runs is not None:
         given["runs"] = options.runs
     if options.only:
         given["only"] = [name.strip() for name in options.only.split(",") if name.strip()]
@@ -65,6 +67,11 @@ def show(candidate: Candidate, case: dict, thinking: str) -> dict:
 
 def run(candidate: Candidate, settings: dict, words: dict, say) -> dict:
     data = load(settings["data"])
+    unknown = [name for name in settings["only"] if name not in [case["id"] for case in data["cases"]]]
+    if unknown:
+        raise SettingsError(f"no document named {', '.join(map(str, unknown))} in the set {data['id']}")
+    if not isinstance(settings["runs"], int) or settings["runs"] < 1:
+        raise SettingsError("the number of runs is 1 or more")
     cases = [case for case in data["cases"] if not settings["only"] or case["id"] in settings["only"]]
     planned, results, problem = len(cases) * len(settings["thinking"]) * settings["runs"], [], None
     try:

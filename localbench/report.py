@@ -11,10 +11,15 @@ import importlib
 from datetime import datetime
 from pathlib import Path
 
-from . import NAME, VERSION, results
+from . import NAME, VERSION, results, trials
 
 REFERENCE = Path(__file__).resolve().parent.parent / "results" / "reference"
 ISSUES = "https://github.com/DamienBecherini/local-ai-bench/issues/new"
+
+
+def readable(doc: dict) -> bool:
+    """A result of a trial this version knows, with all its parts: the report reads nothing else."""
+    return doc["bench"]["trial"] in trials.names() and results.whole(doc)
 
 
 def identity(doc: dict) -> tuple:
@@ -23,7 +28,9 @@ def identity(doc: dict) -> tuple:
 
 
 def rows(pairs: list[tuple[str, str]]) -> list[str]:
-    return ["| | |", "|---|---|"] + [f"| {name} | {value} |" for name, value in pairs]
+    """A two-column table. The values come from a result file: a "|" or a line break in one must not break the table."""
+    cell = lambda value: str(value).replace("|", "\\|").replace("\n", " ")  # noqa: E731
+    return ["| | |", "|---|---|"] + [f"| {name} | {cell(value)} |" for name, value in pairs]
 
 
 def card_row(card: dict, words: dict) -> str:
@@ -89,10 +96,10 @@ def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> li
 
 def make(folder: Path, words: dict) -> tuple[Path | None, list[str]]:
     """Writes report-<date>.md in the folder of the results. Returns its path (None without results) and its lines."""
-    docs = results.latest(folder) if folder.is_dir() else {}
+    docs = results.latest(folder, readable) if folder.is_dir() else {}
     if not docs:
         return None, []
-    lines = build(docs, results.latest(REFERENCE) if REFERENCE.is_dir() else {}, words)
+    lines = build(docs, results.latest(REFERENCE, readable) if REFERENCE.is_dir() else {}, words)
     path = folder / f"report-{datetime.now():%Y%m%d-%H%M}.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return path, lines

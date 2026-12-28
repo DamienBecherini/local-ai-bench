@@ -60,6 +60,10 @@ class Candidate(Protocol):
     def describe(self) -> dict:
         """What goes into the result file about this candidate: adapter, model, place. Never a key."""
 
+    def cautions(self) -> list[str]:
+        """What the person should know before the trial starts, as names of messages (localbench/lang/):
+        a key about to travel unencrypted, for instance. Empty most of the time."""
+
     def stream(self, request: Request) -> Iterator[Chunk]:
         """Sends the question and yields the answer piece by piece. Raises Refused or OSError."""
 

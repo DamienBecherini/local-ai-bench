@@ -1,4 +1,4 @@
-# Settings of local-ai-bench. This file is optional: copy it to bench.toml, next to bench.py, and keep
+# Settings of local-ai-bench. This file is optional: copy it to bench.toml, in the folder you run bench.py from, and keep
 # only what you change. What is written here is what the bench does without any file.
 # Order of priority: the command line, then bench.toml, then these defaults.
 

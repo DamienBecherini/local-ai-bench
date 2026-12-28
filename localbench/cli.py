@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
-import pkgutil
 import sys
 import tomllib
 from pathlib import Path
@@ -12,7 +11,17 @@ from pathlib import Path
 from . import config, machine, report, results, trials, words as wording
 from .ports import Refused, SettingsError
 
-TRIALS = sorted(module.name for module in pkgutil.iter_modules(trials.__path__))
+TRIALS = trials.names()
+
+
+def adapter(kind: str, name) -> object:
+    """The adapter module named in the settings: the file localbench/<kind>/<name>.py, and nothing else."""
+    if not isinstance(name, str) or not name.isidentifier():
+        raise SettingsError(f"'{name}' is not the name of an adapter (a file of localbench/{kind}/)")
+    try:
+        return importlib.import_module(f"{__package__}.{kind}.{name}")
+    except ModuleNotFoundError:
+        raise SettingsError(f"no adapter named '{name}' in localbench/{kind}/") from None
 
 
 def parser() -> argparse.ArgumentParser:
@@ -49,7 +58,9 @@ def given(options, trial) -> dict:
 
 def run_trial(name: str, trial, settings: dict, words: dict) -> int:
     place = settings["candidate"]
-    candidate = importlib.import_module(f"{__package__}.candidates.{place['adapter']}").create(place)
+    candidate = adapter("candidates", place["adapter"]).create(place)
+    for caution in candidate.cautions():
+        print(words.get(caution, caution), file=sys.stderr)
     try:
         model = candidate.model_name()
     except (OSError, Refused, ValueError) as error:
@@ -58,7 +69,7 @@ def run_trial(name: str, trial, settings: dict, words: dict) -> int:
     if not model:
         print(words["no_model"], file=sys.stderr)
         return 2
-    print(words["server"].format(url=place["url"].rstrip("/").removesuffix("/v1"), model=model), flush=True)
+    print(words["server"].format(url=place["url"].rstrip("/").removesuffix("/v1"), model=results.public_model(model)), flush=True)
     computer = machine.describe(settings["gpu"] or None)  # read before the trial: what was free at the start
     outcome = trial.run(candidate, settings[name], words, lambda text: print(text, flush=True))
     if outcome["problem"]:
@@ -85,6 +96,10 @@ def main(arguments: list[str] | None = None) -> int:
         settings = config.load(options.config, {options.command: trial.DEFAULTS} if trial else {}, given(options, trial))
     except (OSError, tomllib.TOMLDecodeError, ValueError) as error:
         print(wording.load(options.lang or wording.system_language())["bad_settings"].format(error=error), file=sys.stderr)
+        return 2
+    if settings["language"] and settings["language"] not in wording.languages():
+        error = f"language '{settings['language']}' is not one of: {', '.join(wording.languages())}"
+        print(wording.load(wording.system_language())["bad_settings"].format(error=error), file=sys.stderr)
         return 2
     words = wording.load(settings["language"] or wording.system_language())
     if trial:

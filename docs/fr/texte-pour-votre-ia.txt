@@ -5,13 +5,14 @@ Règles :
 - Ne télécharge que depuis https://github.com/DamienBecherini/local-ai-bench.
 - Le banc ne doit parler qu'à mon modèle local, sur ce PC (127.0.0.1). Rien ne doit partir ailleurs.
 - Ne lis pas mes documents : le banc utilise son propre texte et ses propres images, inventés.
+- Ne me demande jamais de coller une clé ou un mot de passe ici. Si mon serveur demande une clé, dis-moi comment la mettre moi-même dans la variable d'environnement BENCH_API_KEY de mon terminal.
 
 Étapes :
 1. Vérifie que Python 3.11 ou plus récent est installé (python --version, ou python3 --version sous Linux et macOS). Sinon, dis-moi comment l'installer depuis https://www.python.org et arrête-toi.
 2. Trouve l'adresse de mon modèle local : essaie http://127.0.0.1:8080/v1/models. Si rien ne répond, demande-moi quel programme fait tourner mon modèle et sur quel port. Si le modèle n'est pas démarré, dis-moi comment le démarrer. Demande-moi le nom et la version de ce programme, et la fenêtre de contexte avec laquelle il a été démarré : c'est le texte de --engine.
 3. Télécharge https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip dans mes Documents et extrais-le à cet endroit. Lis bench.py et le dossier localbench, et confirme-moi qu'ils n'utilisent que la bibliothèque standard de Python et ne se connectent qu'à l'adresse donnée par --url.
 4. Depuis le dossier extrait, lance : python bench.py machine --lang fr
-   Montre-moi ce qu'il a trouvé. Si la carte graphique manque ou est fausse, demande-moi son nom et sa mémoire, et ajoute --gpu "nom et mémoire" aux commandes suivantes.
+   Montre-moi ce qu'il a trouvé. Si la carte graphique manque ou est fausse, demande-moi son nom et sa mémoire, et ajoute --gpu "nom et mémoire" aux commandes speed et vision (pas à report).
 5. Lance : python bench.py speed --lang fr --url <adresse de mon modèle> --engine "<programme, version, fenêtre de contexte>"
    Il faut une à deux minutes. Les ventilateurs se mettent en route : c'est normal.
 6. Lance : python bench.py vision --lang fr --url <adresse de mon modèle> --engine "<programme, version, fenêtre de contexte>"

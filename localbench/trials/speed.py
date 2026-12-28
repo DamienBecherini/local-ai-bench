@@ -22,6 +22,9 @@ ANSWER_TOKENS = 300
 TEMPERATURE = 0.4
 THINKING = "off"  # the wait measured is then the reading of the context, not a reflection of variable length
 SEED = 20261228
+# Some servers shorten a text that is larger than their context window instead of refusing it. The model then
+# answers fast and misses the hidden fact: when the server counts far fewer tokens than asked, it is not a measure.
+CUT_BELOW = 0.7
 
 # ---------------------------------------------------------------------------------------------------
 # The invented text. Same seed, same text for everybody: no library random generator, whose
@@ -137,7 +140,11 @@ def run(candidate: Candidate, settings: dict, words: dict, say) -> dict:
             if index and settings["pause"]:
                 time.sleep(settings["pause"])
             say(words["running"].format(target=thousands(target)))
-            results.append(measure(candidate, target, ratio))
+            result = measure(candidate, target, ratio)
+            if result["prompt_tokens"] and result["prompt_tokens"] < CUT_BELOW * target:
+                problem = words["cut_short"].format(target=thousands(target), tokens=thousands(result["prompt_tokens"]))
+                break
+            results.append(result)
     except Refused as error:
         key = "too_big" if error.status in (400, 413) or "context" in error.body.lower() else "failed"
         problem = words[key].format(target=steps[len(results)] if len(results) < len(steps) else "?", error=str(error)[:160])

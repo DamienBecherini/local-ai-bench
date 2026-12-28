@@ -5,7 +5,7 @@
     python bench.py vision                     # reading documents (images)
     python bench.py report                     # one page to publish, from your results
     python bench.py machine                    # what the bench reads on this computer
-    python bench.py speed --url http://127.0.0.1:8083 --engine "llama.cpp b6123, context 65536"
+    python bench.py speed --url http://127.0.0.1:8080 --engine "llama.cpp b6123, context 65536"
 
 Standard library only: nothing to install. It talks only to the server you name. Documentation: README.md.
 """

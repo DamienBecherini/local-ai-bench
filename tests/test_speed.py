@@ -150,7 +150,7 @@ class LinesToShare(unittest.TestCase):
         lines = results.header(doc, french) + speed.lines(doc, french)
         self.assertEqual(lines[0], "local-ai-bench 0.2.0, speed, 2026-12-28")
         self.assertEqual(lines[1], "Carte : Some Card 8 Go | RAM : 32 Go | Processeur : Some CPU")
-        self.assertEqual(lines[2], "Système : Windows 11 | pilote de la carte 610.88 | 310 Mo de mémoire de la carte utilisés (modèle compris) | "
+        self.assertEqual(lines[2], "Système : Windows 11 | pilote de la carte 610.88 | 310 Mo de mémoire de la carte utilisés (modèle compris s'il est déjà chargé) | "
                                    "18,5 Go de RAM libres | sur batterie")
         self.assertEqual(lines[-1], "201 301 jetons : premier mot après 1 min 46 s, puis 62,7 jetons/s, fait caché trouvé")
 

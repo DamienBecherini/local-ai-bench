@@ -19,13 +19,27 @@ class FakeServer(BaseHTTPRequestHandler):
     finds_the_fact = True
     reads_images = True
     answers: dict = {}
-    seen: list = []
+    seen: list = []          # (body, key) of each question received
+    listed: list = []        # the key of each request for the list of models
+    model = "fake-model"
+    redirects_to = None      # an address: every request is redirected there
+    counts_at_most = None    # a number of tokens: a longer text is shortened without a word, as some servers do
+    error_in_answer = None   # a message: sent as an error in the middle of the answer
 
     def log_message(self, *_):
         pass
 
+    def redirect(self):
+        self.send_response(302)
+        self.send_header("Location", self.redirects_to + self.path)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
-        self.reply(200, {"data": [{"id": "fake-model"}]})
+        type(self).listed.append(self.headers.get("Authorization"))
+        if self.redirects_to:
+            return self.redirect()
+        self.reply(200, {"data": [{"id": self.model}]})
 
     def reply(self, status, body):
         data = json.dumps(body).encode()
@@ -53,10 +67,14 @@ class FakeServer(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
+        if self.error_in_answer:
+            self.wfile.write(f"data: {json.dumps({'error': {'code': 500, 'message': self.error_in_answer}})}\n\n".encode())
+            return
         for word in words[:body["max_tokens"]]:
             event = {"choices": [{"delta": {"content": word + " "}}]}
             self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
-        usage = {"prompt_tokens": len(content) // 4, "completion_tokens": min(len(words), body["max_tokens"])}
+        usage = {"prompt_tokens": min(len(content) // 4, self.counts_at_most or 10 ** 9),
+                 "completion_tokens": min(len(words), body["max_tokens"])}
         self.wfile.write(f"data: {json.dumps({'choices': [], 'usage': usage})}\n\ndata: [DONE]\n\n".encode())
 
 
@@ -76,7 +94,8 @@ class ServerTest(unittest.TestCase):
 
     def setUp(self):
         FakeServer.limit, FakeServer.finds_the_fact, FakeServer.reads_images = 10 ** 9, True, True
-        FakeServer.answers, FakeServer.seen = {}, []
+        FakeServer.answers, FakeServer.seen, FakeServer.listed, FakeServer.model = {}, [], [], "fake-model"
+        FakeServer.redirects_to = FakeServer.counts_at_most = FakeServer.error_in_answer = None
 
     def bench(self, trial, *arguments, folder=None):
         """Runs `python bench.py <trial>` against the fake server. Returns (exit code, output, errors, result folder)."""

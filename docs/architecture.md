@@ -54,13 +54,13 @@ Not written yet.
 ## Add a candidate adapter
 
 1. Create `localbench/candidates/<name>.py` with a function `create(settings)` that returns an object
-   with the three methods of `Candidate`. `settings` is the `[candidate]` table of the settings.
+   with the methods of `Candidate`. `settings` is the `[candidate]` table of the settings.
 2. Translate a `Request` (prompt, images, maximum of tokens, temperature, thinking level) into a call
    to your tool, and yield a `Chunk` for each piece received: its text, whether it was reflection, and
    the token counts when the tool gives them.
 3. Use it: `adapter = "<name>"` in `bench.toml`.
 
-[candidates/openai.py](../localbench/candidates/openai.py) is about ninety lines and can serve as a
+[candidates/openai.py](../localbench/candidates/openai.py) is about a hundred lines and can serve as a
 model.
 
 ## Add a trial

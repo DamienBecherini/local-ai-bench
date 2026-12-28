@@ -14,7 +14,8 @@ différents se comparent.
 | `office` | S'il sait travailler comme agent sur des fichiers de bureau | pas encore publiée |
 
 - Python et sa bibliothèque standard seulement : rien à installer en plus.
-- Il ne parle qu'au serveur que vous lui donnez. Rien n'est envoyé ailleurs.
+- Il ne parle qu'au serveur que vous lui donnez. Rien n'est envoyé ailleurs : une redirection n'est
+  pas suivie, et un serveur de votre ordinateur est joint sans passer par un proxy.
 - Du matériel inventé seulement : aucun de vos documents n'est lu.
 - Une commande fabrique une page à publier, avec ce qu'il faut pour comparer : système, carte
   graphique et sa mémoire, RAM, processeur, modèle, moteur, réglages.
@@ -39,8 +40,8 @@ Windows, dans PowerShell :
 
 ```powershell
 cd $HOME\Documents
-Invoke-WebRequest https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip -OutFile local-ai-bench.zip
-Expand-Archive local-ai-bench.zip -DestinationPath .
+Invoke-WebRequest https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip -OutFile local-ai-bench.zip -UseBasicParsing
+Expand-Archive local-ai-bench.zip -DestinationPath . -Force
 cd local-ai-bench-main
 python bench.py speed --url http://127.0.0.1:8080 --engine "nom et version de ce qui sert votre modèle"
 python bench.py vision --url http://127.0.0.1:8080 --engine "nom et version de ce qui sert votre modèle"
@@ -52,7 +53,7 @@ Linux ou macOS :
 ```bash
 cd ~
 curl -L -o local-ai-bench.zip https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip
-unzip local-ai-bench.zip
+python3 -m zipfile -e local-ai-bench.zip .
 cd local-ai-bench-main
 python3 bench.py speed --url http://127.0.0.1:8080 --engine "nom et version de ce qui sert votre modèle"
 python3 bench.py vision --url http://127.0.0.1:8080 --engine "nom et version de ce qui sert votre modèle"
@@ -101,7 +102,9 @@ python bench.py speed --url http://127.0.0.1:8080 --steps 100000,200000 --pause 
 
 Il dure plusieurs minutes et fait chauffer l'ordinateur : `--pause 20` laisse 20 secondes de repos
 entre deux tailles. Si une taille dépasse la fenêtre de contexte du serveur, l'essai s'arrête là et
-garde ce qui a été mesuré.
+garde ce qui a été mesuré. Certains serveurs raccourcissent le texte au lieu de le refuser : le banc
+voit que le serveur a compté bien moins de jetons qu'il n'en a reçu, le dit, et ne garde pas cette
+taille.
 
 Comment elle mesure :
 
@@ -171,9 +174,11 @@ Il réunit le résultat le plus récent de chaque épreuve trouvé dans `my-resu
 
 Pour publier : collez le rapport dans un ticket (« issue ») de ce dépôt, ou ajoutez vos fichiers
 `.json` à `results/community/` par une demande de fusion. Relisez-le d'abord. Il contient des noms de
-matériel et des chiffres : ni nom d'utilisateur, ni nom d'ordinateur, ni chemin de fichier. Le
-résultat de vision contient aussi les réponses du modèle, sur les documents inventés seulement ; le
-résultat de vitesse ne contient aucune réponse.
+matériel et des chiffres : ni nom d'utilisateur, ni nom d'ordinateur, ni chemin de fichier (quand
+votre serveur nomme le modèle par le chemin de son fichier, seul le nom du fichier est gardé). Ce que
+vous tapez dans `--engine` et `--note` est écrit tel quel. Le résultat de vision contient aussi les
+réponses du modèle, sur les documents inventés seulement ; le résultat de vitesse ne contient aucune
+réponse.
 
 ## Réglages
 
@@ -194,12 +199,16 @@ Tout peut aussi s'écrire dans un fichier : copiez [bench.example.toml](bench.ex
 `bench.toml` et gardez ce que vous changez.
 
 **Un serveur qui demande une clé** : mettez la clé dans la variable d'environnement `BENCH_API_KEY`
-(ou nommez une autre variable avec `key_env`). La clé n'est jamais écrite dans un résultat.
+(ou nommez une autre variable avec `key_env`). La clé n'est jamais écrite dans un résultat. Elle est
+envoyée à l'adresse que vous donnez et nulle part ailleurs ; si cette adresse est sur un autre
+ordinateur et commence par `http://`, la clé voyage en clair, et le banc vous le dit. Un `bench.toml`
+dit où part votre clé : écrivez le vôtre, ne lancez pas le banc avec celui qu'on vous a donné.
 
 **Un moteur qui coupe la réflexion autrement.** Une épreuve demande un niveau de réflexion par son
 nom ; la table `[candidate.thinking]` dit quels champs ce niveau ajoute à la requête. Les valeurs par
-défaut conviennent à llama.cpp et à ses proches. Un autre moteur, c'est quelques lignes de réglages,
-pas un changement dans le code :
+défaut sont celles que j'ai essayées, avec PolyStrata seulement. Si votre moteur les ignore, « sans
+réflexion » et « réflexion courte » donnent à peu près les mêmes durées : regardez-le avant de
+comparer. Un autre moteur, c'est quelques lignes de réglages, pas un changement dans le code :
 
 ```toml
 [candidate.thinking]
@@ -232,19 +241,26 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   `system_profiler` sous macOS) et je n'ai pu en essayer aucune : vérifiez avec
   `python bench.py machine`, et donnez le nom avec `--gpu` s'il est faux. Un Mac à puce Apple n'a pas
   de mémoire graphique séparée.
-- Les vitesses varient d'un essai à l'autre. Sur mon portable, le même matin, la vitesse d'écriture à
+- Les vitesses varient d'un essai à l'autre. Sur mon portable, le même jour, la vitesse d'écriture à
   8 000 jetons est allée de 69 à 95 jetons par seconde, et à 60 000 jetons elle était de 87, puis de
   64 juste après sept minutes d'une autre épreuve. Les attentes n'ont pas bougé de plus de
   1,5 seconde. Lancez une épreuve deux fois avant de conclure, avec un repos entre deux épreuves.
 - `speed` mesure la vitesse, pas la qualité des réponses. Le fait caché montre seulement que le
   modèle a bien lu le milieu du texte.
-- `vision` dit si la bonne valeur est dans la réponse. Elle ne voit pas une valeur fausse écrite à
-  côté, et ne dit rien de la mise en page ni du style. Les documents sont des rendus nets et deux
+- `vision` dit si la bonne valeur est dans la réponse, et rien de plus. Elle ne voit pas une valeur
+  fausse écrite à côté, ni une bonne valeur donnée à contresens : une réponse qui nomme le mois le
+  plus haut comme le plus bas, ou qui cite toutes les lignes d'un tableau sans choisir, compte quand
+  même. J'ai relu les réponses de ma mesure de référence sur ces documents : elles sont justes.
+  Relisez les vôtres, elles sont dans le fichier `.json`. Elle ne dit rien non plus de la mise en
+  page ni du style. Les documents sont des rendus nets et deux
   copies dégradées, pas de vrais scans ; l'écriture manuscrite est une police. Dix documents font un
   petit échantillon.
 - Les documents et les questions de `vision` sont en français. Un modèle moins bon en français part
   avec un handicap qui n'a rien à voir avec ses yeux.
 - Ce qui tourne à côté sur l'ordinateur change le résultat : dites-le avec `--note`.
+- « Sur cet ordinateur », dans un résultat, veut dire que l'adresse est locale (`127.0.0.1`,
+  `localhost`). Un tunnel, ou un programme local qui transmet les questions à un modèle dans le nuage,
+  n'est pas vu : dites-le avec `--note`.
 
 ## Tests
 
@@ -252,7 +268,7 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 python -m unittest
 ```
 
-Plus de 40 tests, contre un faux serveur : ni modèle ni carte graphique. L'un d'eux compare ce
+Plus de 50 tests, contre un faux serveur : ni modèle ni carte graphique. L'un d'eux compare ce
 qu'envoie l'épreuve de vitesse à des valeurs figées depuis la version 0.1.0, celle de la mesure de
 référence.
 

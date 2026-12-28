@@ -5,13 +5,14 @@ Rules:
 - Download only from https://github.com/DamienBecherini/local-ai-bench.
 - The bench must talk only to my local model, on this computer (127.0.0.1). Nothing is to be sent anywhere else.
 - Do not read my documents: the bench uses its own invented text and images.
+- Never ask me to paste a key or a password here. If my server asks for a key, tell me how to put it myself in the environment variable BENCH_API_KEY of my terminal.
 
 Steps:
 1. Check that Python 3.11 or later is installed (python --version, or python3 --version on Linux and macOS). If it is not, tell me how to install it from https://www.python.org and stop.
 2. Find the address of my local model: try http://127.0.0.1:8080/v1/models. If nothing answers, ask me which program serves my model and on which port. If the model is not started, tell me how to start it. Ask me the name and the version of that program, and the context window it was started with: this is the text for --engine.
 3. Download https://github.com/DamienBecherini/local-ai-bench/archive/refs/heads/main.zip into my Documents and extract it there. Read bench.py and the localbench folder, and confirm to me that they use only the Python standard library and connect only to the address given by --url.
 4. From the extracted folder, run: python bench.py machine
-   Show me what it found. If the graphics card is missing or wrong, ask me its name and its memory, and add --gpu "name and memory" to the next commands.
+   Show me what it found. If the graphics card is missing or wrong, ask me its name and its memory, and add --gpu "name and memory" to the speed and vision commands (not to report).
 5. Run: python bench.py speed --url <address of my model> --engine "<program, version, context window>"
    It takes one to two minutes. The fans will run: this is normal.
 6. Run: python bench.py vision --url <address of my model> --engine "<program, version, context window>"

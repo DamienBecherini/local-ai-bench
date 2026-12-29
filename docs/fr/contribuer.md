@@ -1,6 +1,6 @@
-# Contribuer
+*[English version](../../CONTRIBUTING.md)*
 
-*English: [CONTRIBUTING.md](../../CONTRIBUTING.md)*
+# Contribuer
 
 Merci de vouloir aider. Il y a quatre façons, de la plus simple à la plus longue. Une demande de
 fusion imparfaite est la bienvenue : je la termine avec vous.

@@ -1,6 +1,24 @@
+<div align="center">
+
 # local-ai-bench
 
-*English: [README.md](README.md)*
+**Que sait vraiment faire un modèle d'IA local sur votre ordinateur ? Mesurez-le chez vous, de la même façon que tout le monde, et comparez.**
+
+[![Tests](https://github.com/DamienBecherini/local-ai-bench/actions/workflows/tests.yml/badge.svg)](https://github.com/DamienBecherini/local-ai-bench/actions/workflows/tests.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![Aucune dépendance](https://img.shields.io/badge/d%C3%A9pendances-biblioth%C3%A8que%20standard%20seulement-2EA043)](#lutiliser)
+[![Windows | Linux | macOS (à confirmer)](https://img.shields.io/badge/plateforme-Windows%20%7C%20Linux%20%7C%20macOS%20%28%C3%A0%20confirmer%29-0A7EA4)](#limites)
+[![API compatible OpenAI](https://img.shields.io/badge/API-compatible%20OpenAI-BC52EE)](#lutiliser)
+[![Bac à sable : Docker, Podman ou Windows 11](https://img.shields.io/badge/bac%20%C3%A0%20sable-Docker%20%7C%20Podman%20%7C%20Windows%2011-FFC107)](#lépreuve-office--une-étape-de-plus)
+[![Licence : MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
+
+[English](README.md) · **Français**
+
+**[L'utiliser](#lutiliser)** · [Les épreuves](#les-épreuves) · [Le rapport](#le-rapport-à-publier) · [Limites](#limites) · [Contribuer](docs/fr/contribuer.md) · [Comment c'est construit](docs/fr/architecture.md)
+
+</div>
+
+---
 
 Que sait vraiment faire un modèle d'IA sur un ordinateur donné ? Les chiffres qu'on annonce pour un
 modèle viennent de la machine de quelqu'un d'autre, sur une question courte. Ce banc d'essai le mesure
@@ -14,16 +32,17 @@ différents se comparent.
 | `office` | S'il sait travailler comme agent sur des fichiers de bureau | prête, demande Docker ou Podman, ou Windows 11 |
 
 - Python et sa bibliothèque standard seulement : rien à installer en plus pour `speed` et `vision`.
-  Dans `office`, le modèle lance des commandes : il faut en plus un outil de conteneurs, pour le
-  garder dans un bac à sable.
+  Dans `office`, le modèle lance des commandes : il faut en plus un bac à sable pour l'y garder, un
+  outil de conteneurs ou le bac à sable de Windows 11.
 - Il ne parle qu'au serveur que vous lui donnez. Rien n'est envoyé ailleurs : une redirection n'est
   pas suivie, et un serveur de votre ordinateur est joint sans passer par un proxy.
 - Du matériel inventé seulement : aucun de vos documents n'est lu.
 - Une commande fabrique une page à publier, avec ce qu'il faut pour comparer : système, carte
   graphique et sa mémoire, RAM, processeur, modèle, moteur, réglages.
 
-Essayé sous Windows 11 et sous Linux (Ubuntu 24.04 dans WSL). Écrit aussi pour macOS, où je n'ai pas
-pu l'essayer : voir [Limites](#limites).
+Essayé sous Windows 11 et sous Linux (Ubuntu 24.04 dans WSL). Écrit aussi pour macOS : ses tests y
+passent, sur les machines de GitHub, mais je n'ai pas de Mac pour y lancer une épreuve : voir
+[Limites](#limites).
 
 ## L'utiliser
 
@@ -443,7 +462,8 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   pas : les niveaux de réflexion n'y ont pas été essayés. Tout autre serveur qui parle l'API de chat
   d'OpenAI en flux devrait convenir (Ollama, LM Studio…), mais je ne les ai pas essayés :
   dites-le-moi.
-- macOS : écrit sans Mac pour l'essayer. Linux : lancé dans WSL seulement. Les cartes graphiques
+- macOS : écrit sans Mac pour l'essayer. Les tests passent sur les machines macOS de GitHub ; aucune
+  épreuve n'y a été lancée avec un modèle. Linux : lancé dans WSL seulement. Les cartes graphiques
   autres que NVIDIA sont lues dans le système (registre de Windows, `/sys` sous Linux,
   `system_profiler` sous macOS) et je n'ai pu en essayer aucune : vérifiez avec
   `python bench.py machine`, et donnez le nom avec `--gpu` s'il est faux. Un Mac à puce Apple n'a pas

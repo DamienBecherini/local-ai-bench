@@ -1,6 +1,24 @@
+<div align="center">
+
 # local-ai-bench
 
-*Français : [README.fr.md](README.fr.md)*
+**What can a local AI model really do on your computer? Measure it at home, the same way as everybody, and compare.**
+
+[![Tests](https://github.com/DamienBecherini/local-ai-bench/actions/workflows/tests.yml/badge.svg)](https://github.com/DamienBecherini/local-ai-bench/actions/workflows/tests.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![No dependencies](https://img.shields.io/badge/dependencies-standard%20library%20only-2EA043)](#use-it)
+[![Windows | Linux | macOS (to confirm)](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%28to%20confirm%29-0A7EA4)](#limits)
+[![OpenAI-compatible API](https://img.shields.io/badge/API-OpenAI--compatible-BC52EE)](#use-it)
+[![Sandbox: Docker, Podman or Windows 11](https://img.shields.io/badge/sandbox-Docker%20%7C%20Podman%20%7C%20Windows%2011-FFC107)](#the-office-trial-one-more-step)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**English** · [Français](README.fr.md)
+
+**[Use it](#use-it)** · [The trials](#the-trials) · [The report](#the-report-to-publish) · [Limits](#limits) · [Contributing](CONTRIBUTING.md) · [How it is built](docs/architecture.md)
+
+</div>
+
+---
 
 What can an AI model really do on a given computer? The numbers quoted for a model come from
 somebody else's machine, on a short question. This bench measures it on yours, with the same invented
@@ -13,15 +31,16 @@ material for everybody, so that results from different computers can be compared
 | `office` | Whether it can work as an agent on office files | ready, needs Docker or Podman, or Windows 11 |
 
 - Python and its standard library only: nothing to install for `speed` and `vision`. `office` lets the
-  model run commands, so it also needs a container tool, to keep the model in a sandbox.
+  model run commands, so it also needs a sandbox to keep the model in: a container tool, or the
+  sandbox of Windows 11.
 - It talks only to the server you name. Nothing is sent anywhere else: a redirection is not followed,
   and a server on your computer is reached without going through a proxy.
 - Invented material only: none of your documents is read.
 - One command makes a page to publish, with what is needed to compare: system, graphics card and
   its memory, RAM, processor, model, engine, settings.
 
-Tested on Windows 11 and on Linux (Ubuntu 24.04 under WSL). Written for macOS as well, where I could
-not try it: see [Limits](#limits).
+Tested on Windows 11 and on Linux (Ubuntu 24.04 under WSL). Written for macOS as well: its tests
+pass there, on the machines of GitHub, but I have no Mac to run a trial on: see [Limits](#limits).
 
 ## Use it
 
@@ -415,7 +434,8 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   llama.cpp (build b12167), with a small vision model that does not think: the thinking levels were
   not tried there. Any other server with a streaming OpenAI chat API should work (Ollama, LM
   Studio...), but I have not tried them: tell me.
-- macOS: written without a Mac to try it on. Linux: run under WSL only.
+- macOS: written without a Mac to try it on. The tests pass on the macOS machines of GitHub; no trial was
+  run there with a model. Linux: run under WSL only.
   Graphics cards other than NVIDIA are read from the system (Windows registry, `/sys` on Linux,
   `system_profiler` on macOS) and I could not try any: check with `python bench.py machine`, and give
   the name with `--gpu` if it is wrong. A Mac with an Apple chip has no separate graphics memory.

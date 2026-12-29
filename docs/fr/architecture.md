@@ -1,6 +1,6 @@
-# Comment local-ai-bench est construit
+*[English version](../architecture.md)*
 
-*English: [../architecture.md](../architecture.md)*
+# Comment local-ai-bench est construit
 
 ## Le patron : ports et adaptateurs
 

@@ -1,6 +1,6 @@
-# Contributing
+*[Version française](docs/fr/contribuer.md)*
 
-*Français : [docs/fr/contribuer.md](docs/fr/contribuer.md)*
+# Contributing
 
 Thank you for wanting to help. There are four ways, from the easiest to the longest. A pull request
 that is not perfect is welcome: I finish it with you.

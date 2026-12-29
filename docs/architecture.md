@@ -1,6 +1,6 @@
-# How local-ai-bench is built
+*[Version française](fr/architecture.md)*
 
-*Français : [fr/architecture.md](fr/architecture.md)*
+# How local-ai-bench is built
 
 ## The pattern: ports and adapters
 

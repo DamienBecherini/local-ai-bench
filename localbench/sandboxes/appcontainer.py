@@ -1,7 +1,7 @@
 """Sandbox adapter: a Windows AppContainer, for a Windows computer without Docker nor Podman.
 
-STATE, 29 December 2026: works on one computer (Windows 11, a recent build). A model did 22 then 20 of the 23
-office tasks that need no browser in it, and the one that needs a browser twice out of two. Its code was read
+STATE, 29 December 2026: works on one computer (Windows 11, a recent build). A model did 62 of 72 office tasks
+in it, each of the 24 given three times (results/reference/more/office-windows-sandbox.json). Its code was read
 once by a reviewer who did not write it, and what was found is corrected here; nobody has tried to break it
 on a running computer, and it has never run on Windows 10.
 

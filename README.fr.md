@@ -307,6 +307,17 @@ limite de sept minutes : le modèle tournait en rond dans sa réflexion. Et troi
 un verdict : plus tôt le même jour, même modèle et mêmes réglages, l'application web a été ratée
 trois fois sur trois ; dans cette mesure, elle est réussie trois fois sur trois.
 
+La même mesure dans le bac à sable de Windows, le 29 décembre 2026 (52 minutes) : 62 tâches réussies
+sur 72, médiane 30,4 s par tâche, une médiane de 1 366 caractères de réflexion par tâche
+([le résultat](results/reference/more/office-windows-sandbox.json)). Par niveau : 34 simples sur 39,
+17 dures sur 21, 11 complexes sur 12, et aucune tâche arrêtée à la limite de temps. J'ai lu les dix
+échecs : tous viennent du modèle (un script à lui laissé dans le dossier trois fois, un montant inventé deux fois, un
+nom mal lu), aucun du bac à sable. Les deux mesures ne ratent pas les mêmes tâches : trois tâches ratées
+dans le conteneur sont réussies trois fois sur trois ici, huit qui y étaient réussies sont ratées
+une fois ici, et une est ratée dans les deux. Le modèle travaille avec PowerShell dans ce bac et avec bash dans le conteneur : ce n'est
+donc pas la même épreuve, et trois passages ne disent pas lequel des deux convient le mieux à ce
+modèle.
+
 **Un niveau de réflexion demandé n'est pas un niveau obtenu.** L'épreuve demande un niveau à votre
 modèle (`--thinking low` par défaut ; `medium` et `high` existent, les champs envoyés sont dans les
 réglages), et le modèle en fait ce qu'il veut. Le banc compte donc, hors du bac à sable, les

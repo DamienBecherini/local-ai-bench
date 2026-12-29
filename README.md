@@ -288,6 +288,16 @@ limit: the model went round in circles in its thinking. And three runs are not a
 same day, same model and same settings, the web application failed three times out of three; in this
 run it passed three times out of three.
 
+The same run in the Windows sandbox, 29 December 2026 (52 minutes): 62 of 72 done, median 30.4 s per
+task, a median of 1,366 characters of thinking per task
+([the result](results/reference/more/office-windows-sandbox.json)). By level: 34 of 39 simple, 17 of
+21 hard, 11 of 12 complex, and no task stopped at the time limit. I read the ten failures: all are the
+model's (a script of its own left in the folder three times, an amount it made up twice, a name misread), none comes from
+the sandbox. The two runs do not fail the same tasks: three tasks that failed in the container passed
+three times out of three here, eight that passed there failed once here, and one fails in both. The model works with
+PowerShell in this sandbox and with bash in the container, so this is not the same test, and three runs
+do not say which of the two suits this model better.
+
 **A thinking level asked for is not a thinking level obtained.** The trial asks your model for a level
 (`--thinking low` by default, `medium` and `high` exist, the fields they send are in the settings),
 and the model does what it wants with it. The bench therefore counts, outside the sandbox, the

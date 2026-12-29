@@ -174,6 +174,37 @@ class ARealWindowsSandbox(ServerTest):
         self.assertEqual(list(box.sandbox.boxes.iterdir()), [])
         box.close()  # twice does no harm
 
+    def test_a_task_finds_nothing_a_task_before_it_left_outside_its_folder(self):
+        """Windows keeps a folder and a corner of the registry for the sandbox, which its programs can write."""
+        kept = Path(os.environ["LOCALAPPDATA"]) / "Packages" / appcontainer.PROFILE / "AC"
+        storage = "/".join(["Software", "Classes", "Local Settings", "Software", "Microsoft", "Windows", "CurrentVersion", "AppContainer",
+                            "Storage", appcontainer.PROFILE]).replace("/", "\\")
+        leave = ("import sys, winreg\nopen(sys.argv[1] + '/left.txt', 'w').write('for the next task')\n"
+                 "winreg.SetValueEx(winreg.CreateKey(winreg.HKEY_CURRENT_USER, sys.argv[2] + '\\\\left'), 'note', 0, winreg.REG_SZ, 'for the next task')\nprint('left')")
+        find = ("import os, sys, winreg\nprint('file:', os.path.exists(sys.argv[1] + '/left.txt'))\n"
+                "try:\n    winreg.OpenKey(winreg.HKEY_CURRENT_USER, sys.argv[2] + '\\\\left')\n    print('key: True')\nexcept OSError:\n    print('key: False')")
+        first = appcontainer.create({}).open()
+        try:
+            code, printed = first.run(["python3", "-c", leave, str(kept), storage], 60)
+            self.assertEqual((code, printed.strip()), (0, "left"))  # it can: that is why both are thrown away
+        finally:
+            first.close()
+        self.assertFalse((kept / "left.txt").exists())
+        code, printed = self.opened().run(["python3", "-c", find, str(kept), storage], 60)
+        self.assertEqual((code, printed.split()), (0, ["file:", "False", "key:", "False"]))
+
+    def test_the_temporary_files_of_a_program_stay_out_of_the_work_folder(self):
+        """Windows gives the programs of an AppContainer a temporary folder of its own choosing: it must exist in the
+        box, or their temporary files land next to the files of the task."""
+        box = self.opened()
+        code, printed = box.run(["python3", "-c", "import tempfile\nwith tempfile.NamedTemporaryFile(delete=False) as file:\n"
+                                                  "    file.write(b'x')\nprint(file.name)"], 60)
+        self.assertEqual(code, 0, printed)
+        made = Path(printed.strip())
+        self.assertTrue(made.is_file())
+        self.assertTrue(made.is_relative_to(box.home), made)
+        self.assertEqual(box.files(), {})
+
     def test_what_the_result_says_of_the_sandbox_names_nothing_of_the_computer(self):
         described = str(appcontainer.create({}).describe())
         self.assertIn("windows-appcontainer", described)

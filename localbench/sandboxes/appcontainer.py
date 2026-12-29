@@ -73,8 +73,12 @@ UNITS = {"k": 2 ** 10, "m": 2 ** 20, "g": 2 ** 30}
 PROGRAMS = {"python3": "python/python.exe", "python": "python/python.exe", "node": "node.exe", "opencode": "opencode.exe", "rg": "rg.exe"}
 ON_THE_PATH = ("", "python")  # folders of the image where a program of the sandbox finds its tools
 # What a program of the sandbox is told about the computer, and nothing else of the environment of the person.
-KEPT = ("SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS", "ProgramFiles", "ProgramData")
-HOME_FOLDERS = {"APPDATA": "AppData/Roaming", "LOCALAPPDATA": "AppData/Local", "TEMP": "tmp", "TMP": "tmp",
+KEPT = ("SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS", "ProgramFiles", "ProgramFiles(x86)", "ProgramData")
+# Windows gives a program of an AppContainer its own LOCALAPPDATA, TEMP and TMP, whatever it was started with: a folder
+# named after the AppContainer, under the LOCALAPPDATA it was started with. That folder must exist, or the program has
+# no place for its temporary files and puts them next to the files of the task.
+ITS_OWN = f"AppData/Local/Packages/{PROFILE}/AC"
+HOME_FOLDERS = {"APPDATA": "AppData/Roaming", "LOCALAPPDATA": "AppData/Local", "TEMP": f"{ITS_OWN}/Temp", "TMP": f"{ITS_OWN}/Temp",
                 "XDG_CONFIG_HOME": ".x/config", "XDG_DATA_HOME": ".x/data", "XDG_STATE_HOME": ".x/state", "XDG_CACHE_HOME": ".x/cache"}
 NOT_FOUND = 127  # the exit code a shell gives for a program that does not exist
 
@@ -167,9 +171,13 @@ def failure(what: str) -> OSError:
     return OSError(f"{what}: {ctypes.FormatError(ctypes.get_last_error()).strip()}")
 
 
-def profile() -> tuple[ctypes.c_void_p, str]:
-    """The AppContainer of the bench, created the first time: its identifier, and the same as text."""
+def profile(emptied: bool = False) -> tuple[ctypes.c_void_p, str]:
+    """The AppContainer of the bench, created the first time: its identifier, and the same as text. Windows keeps
+    for it a folder and a corner of the registry that its programs can write: `emptied` throws both away first (the
+    identifier comes from the name and stays the same), so that a task finds nothing a task before it left there."""
     userenv, sid = library("userenv"), ctypes.c_void_p()
+    if emptied:
+        userenv.DeleteAppContainerProfile(PROFILE)
     if userenv.CreateAppContainerProfile(PROFILE, PROFILE, "Where local-ai-bench lets a model work", None, 0, ctypes.byref(sid)):
         if userenv.DeriveAppContainerSidFromAppContainerName(PROFILE, ctypes.byref(sid)):  # it exists already
             raise SettingsError("Windows gave no AppContainer to the bench (Windows 10 or later is needed)")
@@ -324,6 +332,7 @@ class Box:
 
     def __init__(self, sandbox: "AppContainer"):
         self.sandbox, self.doors, self.closed = sandbox, [], False
+        profile(emptied=True)
         self.folder = sandbox.boxes / uuid.uuid4().hex[:12]
         self.work, self.home = self.folder / "work", self.folder / "home"
         self.folder.mkdir()
@@ -417,6 +426,7 @@ class Box:
             library("kernel32").CloseHandle(door.process.group)
         library("kernel32").CloseHandle(self.group)
         removed(self.folder)
+        profile(emptied=True)
 
 
 def removed(folder: Path) -> None:

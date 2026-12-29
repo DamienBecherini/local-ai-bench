@@ -157,6 +157,20 @@ montre à toute application.
 Si vous voulez que le modèle ne voie rien de votre ordinateur, ou comparer votre résultat avec Linux et
 macOS, utilisez le conteneur : sous Windows, Docker ou Podman dans WSL, comme plus haut.
 
+Ce que chacun coûte en mémoire, sur mon ordinateur (Windows 11, 32 Go de RAM), le 29 décembre 2026 :
+les quatre mêmes tâches dans chacun, le modèle déjà chargé, la mémoire relevée toutes les 5 secondes.
+
+| Bac à sable sous Windows | Mémoire qu'il tient pendant les tâches | Quand aucune tâche ne tourne | Mémoire libre perdue pendant les tâches |
+|---|---|---|---|
+| Bac à sable de Windows | 0,5 Go | rien | 1,9 Go |
+| Docker dans WSL | 2,1 Go | environ 2 Go tant que WSL tourne, rien une fois arrêté | 3,6 Go |
+| Docker Desktop | 3,2 Go | 2,5 Go dès qu'il est lancé | 4,5 Go |
+
+La dernière colonne compte aussi ce que prend le modèle pendant qu'il répond, le même dans les trois
+cas. Un passage court pour chacun : des ordres de grandeur, pas des mesures au dixième. Sur un passage
+entier des 24 tâches, la machine virtuelle de Docker Desktop est montée à 5 Go ; je n'ai pas mesuré
+les deux autres sur un passage entier.
+
 ## Les épreuves
 
 ### speed (vitesse)

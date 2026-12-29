@@ -151,6 +151,19 @@ shows to every application.
 If you want the model to see nothing of your computer, or to compare your result with Linux and macOS,
 use the container: on Windows, Docker or Podman inside WSL, as above.
 
+What each one costs in memory, on my computer (Windows 11, 32 GB of RAM), 29 December 2026: the same
+four tasks in each, the model already loaded, the memory read every 5 seconds.
+
+| Sandbox on Windows | Memory it holds during the tasks | When no task runs | Free memory lost during the tasks |
+|---|---|---|---|
+| Windows sandbox | 0.5 GB | nothing | 1.9 GB |
+| Docker inside WSL | 2.1 GB | about 2 GB as long as WSL runs, nothing once it is stopped | 3.6 GB |
+| Docker Desktop | 3.2 GB | 2.5 GB as soon as it is started | 4.5 GB |
+
+The last column also counts what the model takes while it answers, the same in the three cases. One
+short run each: orders of magnitude, not measures to the tenth. Over a whole run of the 24 tasks the
+virtual machine of Docker Desktop went up to 5 GB; I did not measure the two others over a whole run.
+
 ## The trials
 
 ### speed

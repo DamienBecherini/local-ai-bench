@@ -1,37 +1,53 @@
 """Sandbox adapter: a Windows AppContainer, for a Windows computer without Docker nor Podman.
 
-STATE, 29 December 2026: works on one computer (Windows 11): a model did 22 of the 23 office tasks in it.
-Not reviewed for security yet, and not named in the README.
+STATE, 29 December 2026: works on one computer (Windows 11). A model did 22 then 20 of the 23 office tasks
+that need no browser in it, and the one that needs a browser twice out of two. No one but its author has
+tried to break it: it is not named in the README yet.
 
 An AppContainer is what Windows gives the applications of its Store to run in: a program started in one
 reaches only what was opened to it by name. This adapter opens nothing but two folders.
 
 What it guarantees, and how:
 
-    files      a program of the sandbox reads and writes its own folder (the files of the task, a home
-               folder) and reads the tools of the image. The profile of the person, the other disks and
-               the folders of the other programs refuse it. What the agent left is read into memory once
-               everything it started has been stopped, and links are not followed.
+    files      a program of the sandbox reads and writes the folder of its task (the files of the task, a
+               home folder) and reads the tools of the image. The profile of the person, the other disks,
+               the folders of the other programs and the folder of another task refuse it. What the agent
+               left is read into memory once everything of the sandbox has been stopped, the door
+               included, and links are not followed.
     network    none: the AppContainer is given no capability, so Windows refuses the internet, the local
                network and the programs of this computer. Two programs of the sandbox can talk to each
                other on 127.0.0.1: that is how the agent tool reaches the door (localbench/door.py).
     rights     the lowest Windows knows (low integrity, no capability). The image cannot be changed
-               from inside: a task finds the tools as they were built.
+               from inside: a task finds the tools as they were built. The clipboard and the windows of
+               the other programs are refused.
     limits     memory and number of processes, for all the programs of a task together; all of them
                stop when the task ends, or when the bench does.
+    one task after another   the folder of a task is removed when it ends, and so is what Windows keeps
+               for an AppContainer (a folder and a corner of the registry its programs can write).
 
 What it does NOT guarantee, compared with a container: the programs of the sandbox run on Windows
-itself. They can read the system folders and see the name of the Windows account, and no limit is put on
-the processor.
+itself, not on a system of their own.
 
-The image is a folder, built once from what is installed on the computer (nothing is downloaded):
+    - They can READ what Windows opens to every application: the system folders, the name of the Windows
+      account, and a part of the registry of the person, the environment variables kept there included.
+      A key or a password stored in a user environment variable can be read by the model. It has no
+      network to send it anywhere, but it can write it in a file of the task or in what it answers.
+      (Starting the sandbox as a "less privileged" AppContainer closes the registry, and with it
+      PowerShell and the network sockets the door needs: tried, not kept.)
+    - No limit is put on the processor, nor on the disk.
+    - Windows PowerShell prints one line of warning at each start (it cannot list the other drives), and
+      the file commands of cmd (dir, copy, move) are refused. python, node and PowerShell work.
+
+The image is a folder, built once from what is installed on the computer (nothing is downloaded): Python,
+Node, OpenCode, and the small Chromium without a window when Playwright installed one (without it, the task
+that needs a browser is skipped):
 
     python -m localbench.sandboxes.appcontainer
 
 One step asks for an administrator, once. OpenCode asks Windows about every folder above the one it works
 in, up to the root of the drive, and stops when one refuses to say that it exists. So the sandbox is
-given, on each of these folders (the root of the drive and ProgramData), the right to "read attributes": to see that the
-folder is there, not what it holds. In a PowerShell window opened as an administrator:
+given, on each of these folders (the root of the drive and ProgramData), the right to "read attributes":
+to see that the folder is there, not what it holds. In a PowerShell window opened as an administrator:
 
     python -m localbench.sandboxes.appcontainer path          (and "path undo" takes it back)
 
@@ -71,7 +87,8 @@ DESCRIPTION = "image.json"  # in the image: what it was built from
 UNITS = {"k": 2 ** 10, "m": 2 ** 20, "g": 2 ** 30}
 # The programs the bench calls by a name, and where the image keeps them.
 PROGRAMS = {"python3": "python/python.exe", "python": "python/python.exe", "node": "node.exe", "opencode": "opencode.exe", "rg": "rg.exe"}
-ON_THE_PATH = ("", "python")  # folders of the image where a program of the sandbox finds its tools
+ON_THE_PATH = ("", "python", "browser")  # folders of the image where a program of the sandbox finds its tools
+BROWSER = "chrome-headless-shell.exe"  # the small Chromium without a window: the one a check opens a page in
 # What a program of the sandbox is told about the computer, and nothing else of the environment of the person.
 KEPT = ("SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS", "ProgramFiles", "ProgramFiles(x86)", "ProgramData")
 # Windows gives a program of an AppContainer its own LOCALAPPDATA, TEMP and TMP, whatever it was started with: a folder
@@ -430,8 +447,9 @@ class Box:
 
 
 def removed(folder: Path) -> None:
-    """Deletes a folder. Windows lets go of the files of a program a moment after it stopped: tried for two seconds."""
-    for _ in range(20):
+    """Deletes a folder. Windows lets go of the files of a program a moment after it stopped (seen: up to 2.4 s after
+    a browser): tried for twenty seconds, and done as soon as the folder is gone."""
+    for _ in range(200):
         try:
             shutil.rmtree(folder, onerror=writable) if sys.version_info < (3, 12) else shutil.rmtree(folder, onexc=writable)
         except OSError:
@@ -487,6 +505,15 @@ def opencode_program() -> Path | None:
         if program.is_file():
             return program
     return None
+
+
+def browser_folder() -> Path | None:
+    """The folder of a small Chromium without a window already on this computer: the one Playwright installs
+    (npx playwright install chromium-headless-shell), the most recent. None: the tasks that need a browser are skipped."""
+    kept = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright"
+    found = [program.parent for program in Path(kept).glob(f"chromium_headless_shell-*/*/{BROWSER}")]
+    return max(found, key=lambda folder: int(folder.parent.name.rsplit("-", 1)[1]) if folder.parent.name.rsplit("-", 1)[1].isdigit() else 0,
+               default=None)
 
 
 def ripgrep_program() -> Path | None:
@@ -628,6 +655,12 @@ def build(folder: Path, say=print) -> int:
             shutil.copy2(source, image / name)
         else:
             say(f"{name} was not found: the search tool of OpenCode will not work (start OpenCode once on this computer, or install ripgrep, and build again)")
+    browser = browser_folder()
+    if browser:
+        say(f"copying the browser without a window ({sum(file.stat().st_size for file in browser.rglob('*') if file.is_file()) // 2 ** 20} MB)")
+        shutil.copytree(browser, image / "browser", ignore=shutil.ignore_patterns("*.log"))
+    else:
+        say("no browser without a window was found: the task that needs one will be skipped (see the README to add it)")
     say("copying Python and its standard library")
     python = Path(sys.base_prefix)
     (image / "python").mkdir()
@@ -652,7 +685,8 @@ def build(folder: Path, say=print) -> int:
     try:
         box.put({"written-by-the-bench.txt": b"x"})
         for name, command in (("python", ["python3", "-I", "-c", "import json, sqlite3, zipfile, os; os.rename('written-by-the-bench.txt', 'renamed.txt'); print('ok')"]),
-                              ("node", ["node", "--version"]), ("opencode", ["opencode", "--version"])):
+                              ("node", ["node", "--version"]), ("opencode", ["opencode", "--version"]),
+                              *([("browser", [BROWSER, "--version"])] if browser else [])):
             code, printed = box.run(command, 120)
             versions[name] = versions.get(name) if name == "python" else " ".join(printed.split())[:40]
             say(f"{name} in the sandbox: {'works, ' + str(versions[name]) if code == 0 else 'DOES NOT WORK: ' + ' '.join(printed.split())[:200]}")

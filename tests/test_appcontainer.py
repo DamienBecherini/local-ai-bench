@@ -205,6 +205,28 @@ class ARealWindowsSandbox(ServerTest):
         self.assertTrue(made.is_relative_to(box.home), made)
         self.assertEqual(box.files(), {})
 
+    def test_a_page_is_tried_in_the_browser_of_the_sandbox(self):
+        """The same scenario as in the container (tests/test_sandbox.py): a check must behave the same in both."""
+        from localbench.tasks import tools
+        box = self.opened()
+        if not tools.browser(box):
+            self.skipTest("this sandbox was built without a browser")
+        box.put({"index.html": b"<html><head><title>start</title></head><body><script>document.title = 'ready'</script></body></html>"})
+        played = tools.play_in_browser(box, {"page": "index.html", "prelude": "const title = () => document.title;", "steps": [
+            {"name": "the script of the page ran", "do": "return title() === 'ready';"},
+            {"name": "a dialog does not block", "do": "alert('nobody is there'); return true;"},
+            {"name": "something is stored", "do": "localStorage.setItem('kept', 'yes'); return true;"},
+            {"reopen": True},
+            {"name": "it is still there after the page was closed", "do": "return localStorage.getItem('kept') === 'yes';"},
+            {"name": "a wrong expectation", "do": "return title() === 'something else';"},
+            {"name": "an error of the page", "do": "return nothing.here;"},
+            {"name": "no internet from the page", "do": "try { await fetch('https://example.org'); return false; } catch (error) { return true; }"}]})
+        error = played.pop("an error of the page")
+        self.assertIn("ReferenceError: nothing is not defined", error)
+        self.assertEqual(played, {"the script of the page ran": True, "a dialog does not block": True, "something is stored": True,
+                                  "it is still there after the page was closed": True, "a wrong expectation": False,
+                                  "no internet from the page": True})
+
     def test_what_the_result_says_of_the_sandbox_names_nothing_of_the_computer(self):
         described = str(appcontainer.create({}).describe())
         self.assertIn("windows-appcontainer", described)

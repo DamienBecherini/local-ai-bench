@@ -4,8 +4,12 @@ The first classes call no Windows function and run everywhere. The last one star
 sandbox: it needs Windows and the sandbox built (python -m localbench.sandboxes.appcontainer), and is skipped
 otherwise. It does not need the administrator step ("path"): only OpenCode does.
 """
+import contextlib
+import io
 import os
+import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import unittest.mock
@@ -13,6 +17,7 @@ from pathlib import Path
 
 from localbench.candidates import openai
 from localbench.sandboxes import appcontainer
+from localbench.sandboxes.reading import watch
 from tests.fake import ServerTest
 
 SID = "S-1-15-2-11-22-33"
@@ -27,11 +32,20 @@ class TheRightsOfAFolder(unittest.TestCase):
 
     def test_the_entry_is_added_and_everything_else_is_kept(self):
         after = appcontainer.changed(self.ROOT, SID, appcontainer.SEE_IT_IS_THERE)
-        self.assertEqual(after, self.ROOT + f"(A;;0x80;;;{SID})")
+        self.assertEqual(after, self.ROOT + f"(A;;0x100080;;;{SID})")
 
     def test_it_goes_after_what_the_folder_says_and_before_what_it_inherits(self):
         after = appcontainer.changed(self.INHERITING, SID, appcontainer.SEE_IT_IS_THERE)
-        self.assertEqual(after, f"D:AI(A;;FA;;;BA)(A;;0x80;;;{SID})(A;OICIID;FA;;;SY)(A;OICIID;0x1200a9;;;BU)")
+        self.assertEqual(after, f"D:AI(A;;FA;;;BA)(A;;0x100080;;;{SID})(A;OICIID;FA;;;SY)(A;OICIID;0x1200a9;;;BU)")
+
+    def test_an_older_entry_of_the_sandbox_is_replaced(self):
+        before = self.ROOT + f"(A;;0x80;;;{SID})"
+        self.assertEqual(appcontainer.changed(before, SID, appcontainer.SEE_IT_IS_THERE), self.ROOT + f"(A;;0x100080;;;{SID})")
+
+    def test_rights_in_an_order_windows_does_not_write_are_left_alone(self):
+        """An entry of the folder after one it inherits: putting the new one "between" would lose or repeat one."""
+        for given in (appcontainer.SEE_IT_IS_THERE, None):
+            self.assertIsNone(appcontainer.changed("D:AI(A;ID;FA;;;SY)(A;;FA;;;BA)", SID, given))
 
     def test_taking_it_back_gives_what_was_there(self):
         for rights in (self.ROOT, self.INHERITING):
@@ -51,6 +65,7 @@ class TheRightsOfAFolder(unittest.TestCase):
         for rights in ("", "D:", "D:PAI", "O:BAD:(A;;FA;;;BA)", 'D:(XA;;FA;;;BA;(@User.Title=="PM"))', "D:(A;;FA;;;BA) (A;;FA;;;SY)",
                        "S:(ML;;NW;;;LW)"):
             self.assertIsNone(appcontainer.changed(rights, SID, appcontainer.SEE_IT_IS_THERE), rights)
+        self.assertIsNone(appcontainer.changed("D:(A;;FA)", SID, None))
 
 
 class WhatLooksLikeASecret(unittest.TestCase):
@@ -62,14 +77,39 @@ class WhatLooksLikeASecret(unittest.TestCase):
 
     @unittest.skipUnless(BUILT, "Windows, and the sandbox built")
     def test_a_variable_named_like_a_secret_stops_the_trial_until_the_person_has_looked(self):
-        with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: ["MY_API_KEY"]):
+        with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: ["MY_API_KEY"]), \
+                unittest.mock.patch.object(appcontainer, "looked_at", lambda folder: []):
             with self.assertRaises(appcontainer.SettingsError) as stopped:
                 appcontainer.create({}).notices()
             self.assertIn("MY_API_KEY", str(stopped.exception))
-            self.assertIn("variables_checked = true", str(stopped.exception))
+            self.assertIn("python -m localbench.sandboxes.appcontainer checked", str(stopped.exception))
             self.assertEqual(appcontainer.create({"variables_checked": True}).notices(), [("sandbox_windows_sees", {})])
         with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: []):
             self.assertEqual(appcontainer.create({}).notices(), [("sandbox_windows_sees", {})])
+
+    @unittest.skipUnless(BUILT, "Windows, and the sandbox built")
+    def test_a_name_the_person_looked_at_does_not_stop_it_again_and_a_new_one_does(self):
+        with unittest.mock.patch.object(appcontainer, "looked_at", lambda folder: ["MY_API_KEY"]):
+            with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: ["My_Api_Key"]):
+                self.assertEqual(appcontainer.create({}).notices(), [("sandbox_windows_sees", {})])
+            with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: ["My_Api_Key", "NEW_TOKEN"]):
+                with self.assertRaises(appcontainer.SettingsError) as stopped:
+                    appcontainer.create({}).notices()
+                self.assertIn("NEW_TOKEN", str(stopped.exception))
+                self.assertNotIn("My_Api_Key", str(stopped.exception))
+
+    def test_saying_they_hold_no_secret_keeps_their_names_and_never_what_they_hold(self):
+        with tempfile.TemporaryDirectory() as made:
+            folder, said = Path(made), []
+            with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: ["My_Api_Key"]):
+                self.assertEqual(appcontainer.checked(folder, said.append), 2)  # no sandbox there
+                (folder / appcontainer.OURS).write_text("made by the build")
+                self.assertEqual(appcontainer.checked(folder, said.append), 0)
+            with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: ["OTHER_TOKEN"]):
+                self.assertEqual(appcontainer.checked(folder, said.append), 0)
+            self.assertEqual(appcontainer.looked_at(folder), ["MY_API_KEY", "OTHER_TOKEN"])
+            (folder / appcontainer.LOOKED_AT).write_text("not a list")
+            self.assertEqual(appcontainer.looked_at(folder), [])
 
     @unittest.skipUnless(sys.platform == "win32", "the registry of Windows")
     def test_only_names_are_read(self):
@@ -86,6 +126,53 @@ class TheNameOfAFileGivenToTheSandbox(unittest.TestCase):
                      "notes.txt:hidden", "", ".", "\\\\server\\share\\file.txt"):
             with self.assertRaises(OSError, msg=name):
                 appcontainer.inside_the_folder(name)
+
+
+class AProgramThatClosesWhatItPrints(unittest.TestCase):
+    def test_it_is_still_stopped_at_the_time_limit(self):
+        """The end of what it prints is not the end of the program: the bench waited for it without a limit."""
+        program = subprocess.Popen([sys.executable, "-c", "import os, time\nprint('before', flush=True)\nos.close(1)\nos.close(2)\ntime.sleep(60)"],
+                                   stdout=subprocess.PIPE)
+        started = time.perf_counter()
+        code, printed, _, _ = watch(program, None, 2)
+        self.assertLess(time.perf_counter() - started, 20)
+        self.assertEqual((code, printed.strip()), (None, b"before"))
+
+
+class TheCommands(unittest.TestCase):
+    def test_a_word_it_does_not_know_builds_nothing(self):
+        for words in (["undo"], ["paths"], ["build", "undo"], ["--help-me"], ["path", "undo", "more"]):
+            with self.assertRaises(SystemExit, msg=words), contextlib.redirect_stderr(io.StringIO()):
+                appcontainer.main(words)
+
+    @unittest.skipUnless(sys.platform == "win32", "the folders of Windows")
+    def test_the_build_empties_no_folder_it_did_not_make(self):
+        with tempfile.TemporaryDirectory() as made:
+            folder, said = Path(made), []
+            self.assertTrue(appcontainer.ours(folder, said.append))  # empty: it may settle there
+            (folder / "image").mkdir()
+            (folder / "image" / "holiday.jpg").write_bytes(b"a photo")
+            self.assertFalse(appcontainer.ours(folder, said.append))
+            self.assertEqual(appcontainer.build(folder, said.append), 2)
+            self.assertEqual((folder / "image" / "holiday.jpg").read_bytes(), b"a photo")
+            (folder / appcontainer.OURS).write_text("made by the build")
+            self.assertTrue(appcontainer.ours(folder, said.append))
+
+    @unittest.skipUnless(sys.platform == "win32", "the adapter refuses the other systems before it reads its settings")
+    def test_an_image_that_did_not_pass_its_checks_is_refused(self):
+        with tempfile.TemporaryDirectory() as made:
+            (Path(made) / "image").mkdir()
+            (Path(made) / "image" / appcontainer.DESCRIPTION).write_text('{"python": "3.12"}')
+            with self.assertRaises(appcontainer.SettingsError) as refused:
+                appcontainer.create({"folder": made})
+            self.assertIn("did not pass its own checks", str(refused.exception))
+
+    @unittest.skipUnless(BUILT, "Windows, and the sandbox built")
+    def test_a_limit_that_would_be_no_limit_is_refused(self):
+        for settings in ({"memory": "0"}, {"memory": "-1g"}, {"memory": "inf"}, {"memory": "nan"}, {"memory": "much"}, {"memory": "1m"},
+                         {"processes": 0}, {"processes": -3}, {"processes": True}, {"processes": "many"}, {"processes": 2.5}):
+            with self.assertRaises(appcontainer.SettingsError, msg=settings):
+                appcontainer.create(settings)
 
 
 @unittest.skipUnless(sys.platform != "win32", "the refusal is for the other systems")
@@ -196,6 +283,107 @@ class ARealWindowsSandbox(ServerTest):
         self.assertFalse(box.folder.exists())
         self.assertEqual(list(box.sandbox.boxes.iterdir()), [])
         box.close()  # twice does no harm
+
+    def test_commands_one_after_the_other_do_not_stop_each_other(self):
+        """What a command left is stopped when it ends: that must be over before the next one starts."""
+        box = self.opened()
+        for turn in range(25):
+            code, printed = box.run(["python3", "-I", "-c", f"print({turn})"], 60)
+            self.assertEqual((code, printed.strip()), (0, str(turn)))
+
+    def test_a_program_that_closes_what_it_prints_is_stopped_at_the_time_limit(self):
+        box = self.opened()
+        started = time.perf_counter()
+        code, _ = box.run(["python3", "-c", "import os, time\nos.close(1)\nos.close(2)\ntime.sleep(120)"], 3)
+        self.assertIsNone(code)
+        self.assertLess(time.perf_counter() - started, 30)
+
+    def test_the_number_of_programs_of_a_task_is_limited(self):
+        box = self.opened(processes=5)
+        code, printed = box.run(["python3", "-c", "import subprocess, sys\nmade = 0\ntry:\n    for _ in range(20):\n"
+                                                  "        subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+                                                  "        made += 1\nexcept OSError:\n    pass\nprint(made)"], 60)
+        self.assertEqual(code, 0, printed)
+        self.assertLessEqual(int(printed), 4)
+
+    def test_one_box_at_a_time(self):
+        """Every box runs as the same AppContainer: a second one, open at the same time, could write in the first."""
+        box = self.opened()
+        with unittest.mock.patch.object(appcontainer, "WAIT_FOR_ANOTHER", 0):
+            with self.assertRaises(appcontainer.SettingsError) as refused:
+                appcontainer.create({}).open()
+        self.assertIn("one at a time", str(refused.exception))
+        self.assertEqual([place.name for place in box.sandbox.boxes.iterdir()], [box.folder.name])  # the refusal removed nothing
+        self.assertEqual(box.run(["python3", "-c", "import tempfile\nprint(len(tempfile.mkdtemp()) > 0)"], 60)[0], 0)  # nor what Windows keeps
+
+    def test_what_an_interrupted_run_left_is_removed_before_the_next_task(self):
+        left = appcontainer.default_folder() / "boxes" / "left-by-a-run"
+        (left / "work").mkdir(parents=True)
+        (left / "work" / "old.txt").write_text("old")
+        self.opened()
+        self.assertFalse(left.exists())
+
+    def test_a_box_that_cannot_be_made_clean_is_not_opened(self):
+        with unittest.mock.patch.object(appcontainer, "emptied", unittest.mock.Mock(side_effect=OSError("Windows kept it"))):
+            with self.assertRaises(appcontainer.SettingsError) as refused:
+                appcontainer.create({}).open()
+        self.assertIn("Windows kept it", str(refused.exception))
+        self.assertEqual(self.opened().run(["python3", "-c", "print('next')"], 60)[0], 0)  # and nothing is held after the refusal
+
+    def test_names_windows_does_not_take_as_they_are(self):
+        """A program of the sandbox can make them: longer than 260 characters, kept by Windows (aux), ending with a dot."""
+        box = self.opened()
+        top, deep = appcontainer.as_it_is(box.work), "\\".join(["d" * 100, "e" * 100, "f" * 100])
+        os.makedirs(top + "\\" + deep)
+        for name in ("aux.txt", "notes.", deep + "\\deep.txt"):
+            with open(top + "\\" + name, "wb") as file:
+                file.write(b"kept")
+        self.assertEqual(box.files(), {"aux.txt": b"kept", "notes.": b"kept", deep.replace("\\", "/") + "/deep.txt": b"kept"})
+        box.close()
+        self.assertFalse(box.folder.exists())
+
+    def test_a_folder_closed_to_everybody_is_removed_all_the_same(self):
+        box = self.opened()
+        box.put({"closed/inside.txt": b"x", "closed-file.txt": b"x"})
+        for name in ("closed", "closed-file.txt"):
+            appcontainer.write_rights(box.work / name, "D:P")  # nobody may enter: what a program can ask for when it makes one
+        with self.assertRaises(OSError):
+            os.listdir(box.work / "closed")
+        box.close()
+        self.assertFalse(box.folder.exists())
+
+    def test_a_file_is_not_put_through_a_link(self):
+        import _winapi
+        with tempfile.TemporaryDirectory() as elsewhere:
+            box = self.opened()
+            _winapi.CreateJunction(elsewhere, str(box.work / "start"))
+            with self.assertRaises(OSError):
+                box.put({"start/notes.txt": b"for the task"})
+            self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_a_try_that_breaks_down_has_shown_nothing(self):
+        box = self.opened()
+        with unittest.mock.patch.dict(appcontainer.PROBES, {"break down": "raise ValueError('broke')", "do it": "pass", "be refused": "raise OSError()"},
+                                      clear=True):
+            self.assertEqual(appcontainer.probed(box), {"break down": False, "do it": False, "be refused": True})
+
+    def test_a_sandbox_that_does_not_hold_any_more_stops_the_trial(self):
+        with unittest.mock.patch.object(appcontainer, "probed", lambda box: {"reach the internet": False, "change the image": True}):
+            with self.assertRaises(appcontainer.SettingsError) as stopped:
+                appcontainer.create({"variables_checked": True}).notices()
+        self.assertIn("could reach the internet", str(stopped.exception))
+        self.assertEqual(list((appcontainer.default_folder() / "boxes").iterdir()), [])
+
+    def test_the_door_takes_no_question_of_any_length(self):
+        box = self.opened()
+        address = box.door(lambda *asked: (200, "text/plain", [b"answered"]))
+        ask = ("import http.client, sys\nfrom urllib.parse import urlparse\nplace = urlparse(sys.argv[1])\n"
+               "for length in ('5', str(2 ** 40), '-1', 'much'):\n"
+               "    asking = http.client.HTTPConnection(place.hostname, place.port, timeout=20)\n"
+               "    asking.putrequest('POST', '/v1/x')\n    asking.putheader('Content-Length', length)\n    asking.endheaders()\n"
+               "    asking.send(b'hello')\n    print(asking.getresponse().status)\n    asking.close()")
+        code, printed = box.run(["python3", "-I", "-c", ask, address], 60)
+        self.assertEqual((code, printed.split()), (0, ["200", "413", "413", "413"]), printed)
 
     def test_a_task_finds_nothing_a_task_before_it_left_outside_its_folder(self):
         """Windows keeps a folder and a corner of the registry for the sandbox, which its programs can write."""

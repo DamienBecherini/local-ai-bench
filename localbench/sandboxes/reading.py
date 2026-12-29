@@ -50,10 +50,10 @@ def watch(process, given: bytes | None = None, seconds: float = 120, most: int =
                 break
             printed.extend(piece)
     finally:
-        late.cancel()
         if process.poll() is None and (cut or stopped.is_set()):
             process.kill()
-        process.wait()
+        process.wait()  # a program that closed what it prints and goes on is still under the time limit
+        late.cancel()
         for helper in helpers:
             helper.join(5)
         for pipe in (process.stdin, process.stdout, process.stderr):

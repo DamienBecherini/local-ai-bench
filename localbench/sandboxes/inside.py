@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HEADER = struct.Struct(">cII")  # kind, number of the request, size of what follows
 REQUEST, HEAD, DATA, END = b"R", b"H", b"D", b"E"
+LONGEST = 31 * 2 ** 20  # the bench takes no message longer than 32 MB (localbench/door.py): a question with its images is far below
 answers: dict = {}
 numbers = itertools.count(1)
 writing = threading.Lock()
@@ -49,9 +50,15 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def relay(self):
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            size = -1
+        if not 0 <= size <= LONGEST:  # read before it is refused, a question of any length would fill the memory
+            return self.send_error(413)
         number = next(numbers)
         answers[number] = waiting = queue.Queue()
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        body = self.rfile.read(size)
         asked = json.dumps({"method": self.command, "path": self.path, "type": self.headers.get("Content-Type") or ""}).encode()
         send(REQUEST, number, struct.pack(">I", len(asked)) + asked + body)
         try:

@@ -493,6 +493,13 @@ $env:BENCH_TEST_SANDBOX = "docker|local-ai-bench-office"
 python -m unittest tests.test_sandbox
 ```
 
+## Contributing
+
+Your results are what helps most; a task, a document or an adapter is welcome too.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how, and what a contribution must respect: nothing to install,
+invented data, everything checked by a program, the published sets left as they are. A coding agent
+reads [AGENTS.md](AGENTS.md). The tests run on Windows, Linux and macOS for every pull request.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Written by [Damien Becherini](https://damien.becherini.fr/) with the

@@ -528,6 +528,14 @@ $env:BENCH_TEST_SANDBOX = "docker|local-ai-bench-office"
 python -m unittest tests.test_sandbox
 ```
 
+## Contribuer
+
+Vos résultats sont ce qui aide le plus ; une tâche, un document ou un adaptateur sont aussi les
+bienvenus. [docs/fr/contribuer.md](docs/fr/contribuer.md) dit comment, et ce qu'une contribution doit
+respecter : rien à installer, des données inventées, tout vérifié par un programme, les jeux publiés
+laissés tels quels. Un agent de code lit [AGENTS.md](AGENTS.md). Les tests tournent sous Windows,
+Linux et macOS pour chaque demande de fusion.
+
 ## Licence
 
 MIT, voir [LICENSE](LICENSE). Écrit par [Damien Becherini](https://damien.becherini.fr/) avec l'aide

@@ -10,7 +10,7 @@ by a person, under their name: they must be able to run it and to stand behind i
 local-ai-bench lets anybody measure what a local AI model can do on their own computer, and compare
 with other people. Three things are never traded for a feature:
 
-1. **It runs everywhere, with nothing to install.**
+1. **It starts with Python alone, on every system, and a test says what else it needs.**
 2. **Two results can be compared.**
 3. **It does no harm on the computer of the person who runs it, and takes nothing private from it.**
 
@@ -18,8 +18,20 @@ with other people. Three things are never traded for a feature:
 
 ### It runs everywhere
 
-- Python 3.11, standard library only. No `pip install`, no requirements file, no build step. The one
-  thing that is built is the image of the sandbox (`sandbox/Dockerfile`), by the person, once.
+- The bench itself, what runs on the computer of the person (`bench.py`, `localbench/`), uses Python
+  3.11 and its standard library only: no `pip install`, no requirements file. That is what lets
+  anybody run a first trial in two minutes, and read the code before trusting it.
+- A test of a real use case often needs a tool: a browser, an office suite, a PDF reader. It is
+  welcome, and the tool goes where the model works, not on the computer of the person:
+  - it is an option of the image of the sandbox (`sandbox/Dockerfile`, a `--build-arg` as
+    `BROWSER=chromium`), free software, at a version the file names; the Windows sandbox takes it from
+    what the person has already installed;
+  - the task says that it needs it (`"needs": [...]` in the data) and `OFFERS` in
+    `localbench/tasks/tools.py` says how it is found in a sandbox;
+  - without the tool the task is skipped: the bench says so, the result lists it, nothing else fails;
+  - the pull request says what the option adds to the size of the image.
+- A trial that would need a library on the computer itself (none does today): open an issue first. It
+  would be optional, loaded by that trial only, and the other trials would never ask for it.
 - Windows, Linux and macOS. Paths through `pathlib`; files read and written with `encoding="utf-8"`,
   and written with `newline="\n"`. What differs from one system to the next is one function or one
   table per system (see `localbench/machine.py`, `localbench/awake.py`), not an `if` in a trial.

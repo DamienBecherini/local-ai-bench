@@ -45,6 +45,13 @@ Trois règles disent ce qui convient :
    (`simple`, `complex` ou `hard`), et `"needs": ["browser"]` quand la vérification en a besoin. La
    demande nomme le fichier à produire et son format : un modèle ne doit pas avoir à deviner ce qui
    est vérifié.
+
+   Une tâche d'un vrai cas d'usage peut avoir besoin d'un outil que le bac à sable n'a pas encore (une
+   suite bureautique, un lecteur de PDF...). Ajoutez-le comme option de l'image (`sandbox/Dockerfile`,
+   comme `BROWSER=chromium`), nommez-le dans `needs`, et dites dans `OFFERS`
+   ([tasks/tools.py](../../localbench/tasks/tools.py)) comment on le trouve. Qui n'a pas construit
+   l'image avec cette option voit la tâche sautée, et le reste tourne. L'outil est un logiciel libre,
+   et rien ne s'installe sur l'ordinateur de la personne : le banc lui-même s'en tient à Python seul.
 2. `localbench/tasks/<jeu>.py` : une fonction qui reçoit ce que l'agent a laissé (`Work` : les
    fichiers avant, les fichiers après, son dernier message) et rend des critères
    `(nom, réussi, détail)`, et sa ligne dans `CHECKS`.
@@ -75,7 +82,8 @@ garantit, ce qu'il ne garantit pas, et comment vous l'avez essayé.
 ## Avant d'envoyer une demande de fusion
 
 - `python -m unittest` passe sur votre ordinateur, sans rien d'installé que Python 3.11 ou plus
-  récent. Les mêmes tests tournent ensuite sous Windows, Linux et macOS pour chaque demande de fusion.
+  récent : les tests n'ont besoin ni d'un modèle, ni d'un conteneur, ni de l'outil d'une tâche. Ils
+  tournent ensuite sous Windows, Linux et macOS pour chaque demande de fusion.
 - La description dit ce que vous avez lancé, sur quel système, et ce que vous n'avez pas pu essayer.
 - Un seul sujet par demande. `README.md` et `README.fr.md` changent ensemble quand un chiffre ou un
   comportement qu'ils énoncent change.

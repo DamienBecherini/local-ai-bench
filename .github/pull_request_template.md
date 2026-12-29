@@ -10,7 +10,7 @@
 
 ## Checklist
 
-- [ ] Standard library only, nothing to install
+- [ ] The bench itself still needs Python alone; a tool a task needs is an option of the sandbox image, named in `needs`
 - [ ] Invented data only, nothing private
 - [ ] The frozen sets (`fr-1`) and their checks give the same scores as before
 - [ ] `README.md` and `README.fr.md` changed together, if a number or a behaviour they state changed

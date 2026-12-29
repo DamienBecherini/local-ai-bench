@@ -42,6 +42,13 @@ Three rules decide what fits:
    (`files` for text, `binary` for the others, each with its fingerprint), the level (`simple`,
    `complex` or `hard`), and `"needs": ["browser"]` when the check needs one. The request names the
    file to produce and its format: a model must not have to guess what is checked.
+
+   A task of a real use case may need a tool the sandbox does not hold yet (an office suite, a PDF
+   reader...). Add it as an option of the image (`sandbox/Dockerfile`, as `BROWSER=chromium`), name
+   it in `needs`, and say in `OFFERS` ([tasks/tools.py](localbench/tasks/tools.py)) how it is found.
+   Somebody who did not build the image with that option sees the task skipped, and the rest runs.
+   The tool is free software, and nothing is installed on the computer of the person: the bench
+   itself keeps to Python alone.
 2. `localbench/tasks/<set>.py`: a function that gets what the agent left (`Work`: the files before,
    the files after, its last message) and returns criteria `(name, passed, detail)`, and its line in
    `CHECKS`. [tasks/fr_1.py](localbench/tasks/fr_1.py) has twenty-four examples;
@@ -69,8 +76,9 @@ does not, and how you tried it.
 
 ## Before you send a pull request
 
-- `python -m unittest` passes on your computer, with nothing installed but Python 3.11 or later. The
-  same tests then run on Windows, Linux and macOS for every pull request.
+- `python -m unittest` passes on your computer, with nothing installed but Python 3.11 or later: the
+  tests need no model, no container and no tool of a task. They then run on Windows, Linux and macOS
+  for every pull request.
 - The description says what you ran, on which system, and what you could not try.
 - One subject per pull request. `README.md` and `README.fr.md` change together when a number or a
   behaviour they state changes.

@@ -496,8 +496,9 @@ python -m unittest tests.test_sandbox
 ## Contributing
 
 Your results are what helps most; a task, a document or an adapter is welcome too.
-[CONTRIBUTING.md](CONTRIBUTING.md) says how, and what a contribution must respect: nothing to install,
-invented data, everything checked by a program, the published sets left as they are. A coding agent
+[CONTRIBUTING.md](CONTRIBUTING.md) says how, and what a contribution must respect: the bench itself needs
+Python alone (a tool a task needs is an option of the sandbox), invented data, everything checked by a
+program, the published sets left as they are. A coding agent
 reads [AGENTS.md](AGENTS.md). The tests run on Windows, Linux and macOS for every pull request.
 
 ## Licence

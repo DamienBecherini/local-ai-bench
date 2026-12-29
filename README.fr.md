@@ -11,7 +11,7 @@ différents se comparent.
 |---|---|---|
 | `speed` | Combien vous attendez, et à quelle vitesse le modèle écrit, quand le contexte grandit | prête |
 | `vision` | Si le modèle lit juste les documents : montants, dates, noms | prête |
-| `office` | S'il sait travailler comme agent sur des fichiers de bureau | prête, demande Docker ou Podman |
+| `office` | S'il sait travailler comme agent sur des fichiers de bureau | prête, demande Docker ou Podman, ou Windows 11 |
 
 - Python et sa bibliothèque standard seulement : rien à installer en plus pour `speed` et `vision`.
   Dans `office`, le modèle lance des commandes : il faut en plus un outil de conteneurs, pour le
@@ -102,6 +102,60 @@ et son serveur doivent gérer les appels d'outils. L'outil d'agent est réglé p
 fenêtre de contexte de 65 536 jetons et qui lit les images : si ce n'est pas le vôtre, changez
 `context` et `images` dans la table `[agent]` ([bench.example.toml](bench.example.toml) montre tous
 les réglages). Je l'ai fait tourner avec Docker et avec Podman (sans root), tous deux dans WSL.
+
+#### Sous Windows, sans conteneur
+
+Windows sait faire un bac à sable tout seul : un AppContainer, ce dans quoi tournent les applications
+du Microsoft Store. Le banc en construit un avec ce qui est installé sur votre ordinateur, sans rien
+télécharger : Python, Node.js, OpenCode (`npm install --global opencode-ai@1.19.6`) et, si vous l'avez,
+le petit Chromium qu'installe Playwright (`npx playwright install chromium-headless-shell` ; sans lui,
+la seule tâche qui demande un navigateur est sautée). Dans PowerShell, depuis le dossier du banc :
+
+```powershell
+python -m localbench.sandboxes.appcontainer
+```
+
+Il essaie ce qu'il a construit, puis demande une étape en administrateur, une fois. Dans une fenêtre
+PowerShell ouverte par « Exécuter en tant qu'administrateur », depuis le même dossier :
+
+```powershell
+python -m localbench.sandboxes.appcontainer path
+```
+
+Cela ajoute une ligne à la liste des droits de `C:\` et une à celle de `C:\ProgramData` : le bac peut
+voir que ces deux dossiers existent, pas ce qu'ils contiennent. Sans cela OpenCode s'arrête. Rien
+n'est touché en dessous ; `path undo` retire les deux lignes, et `remove` retire tout le bac. Dites
+ensuite au banc de s'en servir, dans un fichier nommé `bench.toml` dans le dossier du banc :
+
+```toml
+[sandbox]
+adapter = "appcontainer"
+```
+
+**À lire avant de le choisir.** Ce bac cache vos fichiers et le réseau au modèle, et il cache moins
+qu'un conteneur : les programmes du modèle tournent sur votre Windows, et peuvent lire ce que Windows
+montre à toute application.
+
+- **Vos variables d'environnement sont lisibles par le modèle**, celles de votre compte et celles de
+  l'ordinateur, avec le nom des documents ouverts récemment et les réglages de Windows. Si l'une
+  d'elles contient une clé, un jeton ou un mot de passe, retirez-la d'abord, ou utilisez un conteneur.
+  Pour lister leurs noms : `[Environment]::GetEnvironmentVariables('User').Keys`, et la même chose
+  avec `'Machine'`.
+- Le banc aide : il s'arrête avant l'épreuve quand une variable a un nom de secret (`KEY`, `TOKEN`,
+  `SECRET`, `PASSWORD`...) et la nomme. Il lit les noms, jamais leur contenu : il ne peut donc pas voir
+  un secret rangé sous un nom anodin. Quand un nom qui l'a arrêté ne contient pas de secret, dites-le
+  une fois par `python -m localbench.sandboxes.appcontainer checked` : les noms sont retenus, et le
+  banc ne s'arrête plus que pour un nom nouveau.
+- Où cela peut-il partir ? Un programme du bac n'a pas de réseau. Mais le modèle peut répéter ce qu'il
+  a lu dans sa question suivante. Avec un modèle sur votre ordinateur, cela reste sur votre ordinateur.
+  Avec un modèle sur un autre ordinateur ou en ligne, cela arrive à ce serveur. Le fichier de résultat
+  ne contient que des scores ; les traces (`--traces`) contiennent ce que le modèle a écrit.
+- Le modèle y travaille avec PowerShell et les outils de Windows ; dans le conteneur, avec bash et ceux
+  de Linux. Un résultat obtenu dans un bac et un résultat obtenu dans l'autre ne sont pas la même
+  épreuve : le résultat dit lequel a servi.
+
+Si vous voulez que le modèle ne voie rien de votre ordinateur, ou comparer votre résultat avec Linux et
+macOS, utilisez le conteneur : sous Windows, Docker ou Podman dans WSL, comme plus haut.
 
 ## Les épreuves
 
@@ -346,8 +400,8 @@ En ports et adaptateurs. Les épreuves ne connaissent que quatre rôles, et jama
   Chaque résultat dit qui l'a noté, parce que deux notes de juges différents ne se comparent pas ;
 - l'**outil d'agent** : ce qui fait travailler le modèle sur des fichiers, pour l'épreuve `office`.
   Un adaptateur aujourd'hui, OpenCode ;
-- le **bac à sable** : l'endroit où un modèle qui agit a le droit de travailler. Un adaptateur
-  aujourd'hui, un conteneur (Docker, Podman, ou un outil qui prend les mêmes mots).
+- le **bac à sable** : l'endroit où un modèle qui agit a le droit de travailler. Deux adaptateurs :
+  un conteneur (Docker, Podman, ou un outil qui prend les mêmes mots), et l'AppContainer de Windows.
 
 Le détail, et comment ajouter un adaptateur ou une épreuve :
 [docs/fr/architecture.md](docs/fr/architecture.md).
@@ -395,6 +449,19 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   écriture dans le système : ce qu'un programme écrit va dans des dossiers tenus en mémoire (les
   dossiers de travail, `/dev/shm`) et disparaît avec le conteneur. Gardez votre outil de conteneurs à
   jour.
+- Le bac à sable de Windows (`appcontainer`) est plus jeune que le conteneur et protège moins. Je l'ai
+  essayé sur un seul ordinateur, avec un seul compte, sous un Windows 11 récent (version 26300) ; jamais
+  sous Windows 10. Son code a été relu une fois par un second modèle d'IA qui ne l'avait pas écrit, qui
+  n'a trouvé aucune sortie et une vingtaine de défauts, corrigés depuis ; personne n'a essayé de le
+  casser sur un ordinateur en marche. Ce que j'ai vérifié de l'intérieur : aucun fichier de la
+  personne, aucun autre disque NTFS, aucun partage de WSL ni de l'ordinateur, pas d'Internet, aucun
+  programme de l'ordinateur, pas de presse-papiers, aucun titre de fenêtre. Il lit en revanche les
+  dossiers du système, le nom du compte et une partie du registre (voir plus haut). Non limités : le
+  processeur, le disque. Pas essayé : une clé USB ou une carte mémoire en FAT32 ou exFAT, qui ne garde
+  aucun droit d'accès et est probablement ouverte au modèle (le banc nomme ces disques avant une
+  épreuve : débranchez-les) ; un ordinateur à plusieurs comptes ; un programme que Windows lance par
+  un de ses services. Une épreuve à la fois. Windows PowerShell y affiche une ligne d'avertissement à
+  chaque commande, et les commandes de fichiers de `cmd` (`dir`, `copy`) y sont refusées.
 - `office` mesure un modèle qui essaie de faire le travail, pas un modèle qui essaie de tricher. Les
   tâches et leurs contrôles sont publics : un modèle entraîné sur ce dépôt pourrait connaître les
   valeurs attendues. Les nombres de tours, d'appels d'outils et de jetons sont ce que l'outil d'agent
@@ -418,8 +485,9 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 python -m unittest
 ```
 
-Plus de 140 tests, contre un faux serveur, un faux bac à sable et un faux outil d'agent : ni modèle,
-ni carte graphique, ni conteneur. L'un d'eux compare ce qu'envoie l'épreuve de vitesse à des valeurs
+Plus de 180 tests, contre un faux serveur, un faux bac à sable et un faux outil d'agent : ni modèle,
+ni carte graphique, ni conteneur. Ceux du bac à sable de Windows y lancent de vrais programmes une fois
+qu'il est construit, et sont sautés d'ici là. L'un d'eux compare ce qu'envoie l'épreuve de vitesse à des valeurs
 figées depuis la version 0.1.0, celle de la mesure de référence. Les tests du vrai conteneur sont
 sautés tant que vous ne nommez pas votre outil de conteneurs et votre image :
 

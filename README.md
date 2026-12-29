@@ -10,7 +10,7 @@ material for everybody, so that results from different computers can be compared
 |---|---|---|
 | `speed` | How long you wait, and how fast the model writes, when the context grows | ready |
 | `vision` | Whether the model reads documents right: amounts, dates, names | ready |
-| `office` | Whether it can work as an agent on office files | ready, needs Docker or Podman |
+| `office` | Whether it can work as an agent on office files | ready, needs Docker or Podman, or Windows 11 |
 
 - Python and its standard library only: nothing to install for `speed` and `vision`. `office` lets the
   model run commands, so it also needs a container tool, to keep the model in a sandbox.
@@ -97,6 +97,59 @@ server must handle tool calls. The agent tool is told that the model has a conte
 tokens and reads images: if yours does not, change `context` and `images` in the `[agent]` table
 ([bench.example.toml](bench.example.toml) shows every setting). I ran it with Docker and with
 Podman (without root), both inside WSL.
+
+#### On Windows, without a container
+
+Windows can make a sandbox by itself: an AppContainer, what the applications of the Microsoft Store run
+in. The bench builds one from what is installed on your computer, and downloads nothing: Python, Node.js,
+OpenCode (`npm install --global opencode-ai@1.19.6`) and, if you have it, the small Chromium that
+Playwright installs (`npx playwright install chromium-headless-shell`; without it the one task that
+needs a web browser is skipped). In PowerShell, from the folder of the bench:
+
+```powershell
+python -m localbench.sandboxes.appcontainer
+```
+
+It tries what it built, then asks for one step as an administrator, once. In a PowerShell window opened
+with "Run as administrator", from the same folder:
+
+```powershell
+python -m localbench.sandboxes.appcontainer path
+```
+
+This adds one line to the access list of `C:\` and one to that of `C:\ProgramData`: the sandbox may see
+that these two folders exist, not what they hold. OpenCode stops without it. Nothing under them is
+touched; `path undo` takes the two lines back, and `remove` takes the whole sandbox away. Then tell the
+bench to use it, in a file named `bench.toml` in the folder of the bench:
+
+```toml
+[sandbox]
+adapter = "appcontainer"
+```
+
+**Read this before you choose it.** This sandbox hides your files and the network from the model, and
+it hides less than a container: the programs of the model run on your Windows, and can read what Windows
+shows to every application.
+
+- **Your environment variables can be read by the model**, those of your account and those of the
+  computer, with the names of the documents you opened lately and the settings of Windows. If one of
+  them holds a key, a token or a password, remove it first, or use a container. To list their names:
+  `[Environment]::GetEnvironmentVariables('User').Keys`, and the same with `'Machine'`.
+- The bench helps: it stops before the trial when a variable has the name of a secret (`KEY`, `TOKEN`,
+  `SECRET`, `PASSWORD`...) and names it. It reads the names, never what they hold, so it cannot see a
+  secret kept under a harmless name. When a name it stopped for holds no secret, say so once with
+  `python -m localbench.sandboxes.appcontainer checked`: the names are kept, and the bench stops again
+  only for a new one.
+- Where can it go? A program of the sandbox has no network. But the model can repeat what it read in
+  its next question. With a model on your computer, that stays on your computer. With a model on
+  another computer or online, it reaches that server. The result file holds scores only; the traces
+  (`--traces`) hold what the model wrote.
+- The model works there with PowerShell and the tools of Windows; in the container, with bash and those
+  of Linux. A result from one sandbox and a result from the other are not the same test: the result
+  says which one was used.
+
+If you want the model to see nothing of your computer, or to compare your result with Linux and macOS,
+use the container: on Windows, Docker or Podman inside WSL, as above.
 
 ## The trials
 
@@ -324,8 +377,8 @@ Ports and adapters. The trials only know four roles, and never a product:
   given by different judges cannot be compared;
 - the **agent tool**: what makes the model work on files, for the `office` trial. One adapter today,
   OpenCode;
-- the **sandbox**: where a model that acts is allowed to work. One adapter today, a container (Docker,
-  Podman, or a tool that takes the same words).
+- the **sandbox**: where a model that acts is allowed to work. Two adapters: a container (Docker,
+  Podman, or a tool that takes the same words), and the AppContainer of Windows.
 
 Details, and how to add an adapter or a trial: [docs/architecture.md](docs/architecture.md).
 
@@ -366,6 +419,18 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   answer from the internet by address or by name, no writing to the system: what a program writes
   goes to folders that live in memory (the work folders, `/dev/shm`) and disappears with the
   container. Keep your container tool up to date.
+- The Windows sandbox (`appcontainer`) is younger than the container and protects less. I tried it on
+  one computer, with one account, on a recent Windows 11 (build 26300); never on Windows 10. Its code
+  was read once by a second AI model that had not written it, which found no way out and some twenty
+  defects, corrected since; nobody has tried to break it on a running computer. What I checked from
+  inside: no file of the person, no other NTFS drive, no share of WSL or of the computer, no internet,
+  no program of the computer, no clipboard, no title of a window. It does read the system folders, the
+  name of the account and a part of the registry (see above). Not limited: the processor, the disk.
+  Not tried: a USB stick or a memory card in FAT32 or exFAT, which keeps no access rights and is
+  probably open to the model (the bench names such drives before a trial: unplug them); a computer
+  with several accounts; a program that Windows starts through one of its services. One trial at a
+  time. Windows PowerShell prints a line of warning at each command there, and the file commands of
+  `cmd` (`dir`, `copy`) are refused.
 - `office` measures a model that tries to do the work, not one that tries to cheat. The tasks and
   their checks are public: a model trained on this repository could know the expected values. The
   numbers of turns, of tool calls and of tokens are what the agent tool says of itself; the time and
@@ -387,8 +452,9 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 python -m unittest
 ```
 
-More than 140 tests, against a fake server, a fake sandbox and a fake agent tool: no model, no graphics
-card and no container needed. One of them compares what the speed trial sends with values frozen from
+More than 180 tests, against a fake server, a fake sandbox and a fake agent tool: no model, no graphics
+card and no container needed. Those of the Windows sandbox start real programs in it once it is built,
+and are skipped until then. One of them compares what the speed trial sends with values frozen from
 version 0.1.0, which made the reference run. The tests of the real container are skipped unless you
 name your container tool and your image:
 

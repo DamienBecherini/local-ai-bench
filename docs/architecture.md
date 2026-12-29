@@ -24,6 +24,8 @@ localbench/
   ports.py                   Candidate, Sandbox, AgentTool, Judge: what the trials need
   candidates/openai.py       adapter: any server with the OpenAI chat API
   sandboxes/docker.py        adapter: a container without network (Docker, Podman)
+  sandboxes/appcontainer.py  adapter: the AppContainer of Windows, for a computer without a container tool;
+                             its head says what it guarantees and what it does not
   sandboxes/inside.py        the small server copied into a sandbox: its only way out
   door.py                    the other end of that way out, held by the bench
   agents/opencode.py         adapter: OpenCode

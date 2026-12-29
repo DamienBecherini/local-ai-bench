@@ -26,6 +26,8 @@ localbench/
   ports.py                   Candidate, Sandbox, AgentTool, Judge : ce dont les épreuves ont besoin
   candidates/openai.py       adaptateur : tout serveur qui parle l'API de chat d'OpenAI
   sandboxes/docker.py        adaptateur : un conteneur sans réseau (Docker, Podman)
+  sandboxes/appcontainer.py  adaptateur : l'AppContainer de Windows, pour un ordinateur sans outil de
+                             conteneurs ; son en-tête dit ce qu'il garantit et ce qu'il ne garantit pas
   sandboxes/inside.py        le petit serveur copié dans un bac à sable : sa seule sortie
   door.py                    l'autre bout de cette sortie, tenu par le banc
   agents/opencode.py         adaptateur : OpenCode

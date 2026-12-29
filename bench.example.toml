@@ -46,6 +46,9 @@ memory = "4g"                      # limits of one sandbox
 cpus = 4
 processes = 512
 lifetime = 7200                    # seconds after which a forgotten sandbox stops by itself
+# On Windows without a container (see the README): adapter = "appcontainer". It reads memory and processes, and:
+# folder = ""                      # where the sandbox was built; empty: local-ai-bench in ProgramData
+# variables_checked = false        # true: never stop for an environment variable that has the name of a secret
 
 # The agent tool: the program that lets the model read, write and run commands (office trial).
 [agent]

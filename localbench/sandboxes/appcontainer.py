@@ -1047,7 +1047,10 @@ def checked(folder: Path, say=print) -> int:
         return 2
     names = secret_looking()
     (folder / LOOKED_AT).write_text(json.dumps(sorted(set(looked_at(folder)) | {name.upper() for name in names})), encoding="utf-8")
-    say(f"Noted as holding no secret: {', '.join(names)}." if names else "No environment variable has the name of a secret: nothing to note.")
+    if not names:
+        say("No environment variable has the name of a secret: nothing to note.")
+        return 0
+    say(f"Noted as holding no secret: {', '.join(names)}.")
     say("A model working in the Windows sandbox can read them. The bench will stop again for a name that is not in this list.")
     return 0
 

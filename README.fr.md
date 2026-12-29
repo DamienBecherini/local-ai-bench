@@ -101,7 +101,8 @@ Comptez un quart d'heure à une demi-heure pour les 24 tâches, davantage avec u
 et son serveur doivent gérer les appels d'outils. L'outil d'agent est réglé pour un modèle qui a une
 fenêtre de contexte de 65 536 jetons et qui lit les images : si ce n'est pas le vôtre, changez
 `context` et `images` dans la table `[agent]` ([bench.example.toml](bench.example.toml) montre tous
-les réglages). Je l'ai fait tourner avec Docker et avec Podman (sans root), tous deux dans WSL.
+les réglages). Je l'ai fait tourner avec Docker et avec Podman (sans root) dans WSL, et avec Docker
+Desktop.
 
 #### Sous Windows, sans conteneur
 
@@ -531,11 +532,11 @@ python -m unittest tests.test_sandbox
 ## Contribuer
 
 Vos résultats sont ce qui aide le plus ; une tâche, un document ou un adaptateur sont aussi les
-bienvenus. [docs/fr/contribuer.md](docs/fr/contribuer.md) dit comment, et ce qu'une contribution doit
-respecter : le banc lui-même ne demande que Python (l'outil dont une tâche a besoin est une option du
-bac à sable), des données inventées, tout vérifié par un programme, les jeux publiés laissés tels
-quels. Un agent de code lit [AGENTS.md](AGENTS.md). Les tests tournent sous Windows,
-Linux et macOS pour chaque demande de fusion.
+bienvenus. [docs/fr/contribuer.md](docs/fr/contribuer.md) dit comment, avec trois règles : un
+programme vérifie chaque résultat, les données sont inventées, et le banc lui-même ne demande que
+Python (l'outil dont une tâche a besoin est une option du bac à sable). Les tests disent le reste, et
+tournent sous Windows, Linux et macOS pour chaque demande de fusion. Un agent de code lit
+[AGENTS.md](AGENTS.md).
 
 ## Licence
 

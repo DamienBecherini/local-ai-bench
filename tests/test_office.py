@@ -1,6 +1,7 @@
 """Tests of the office trial: the tasks and their checks, the trial with a fake sandbox and a fake agent,
 and the OpenCode adapter on what OpenCode prints."""
 import ast
+import hashlib
 import json
 import re
 import tempfile
@@ -24,6 +25,8 @@ from tests.fake_office import RIGHT, FakeAgent, FakeBox, FakeSandbox
 
 SET, TASKS = tasks.load("fr-1")
 BY_PROMPT = {task.prompt: task for task in TASKS}
+PUBLISHED = {"office/fr-1/tasks.json": "0d33eecd310339b0bb4855451820f1d61f859f7518325ab27c4eda1f835ce046",
+             "vision/fr-1/cases.json": "22d3b9b3f2f9c6a2177254b7b8b85d81a73df909d01b1ea83410f9db93051221"}
 
 
 def careful(prompt, box):
@@ -56,6 +59,14 @@ class TheTasks(unittest.TestCase):
             for content in task.files.values():
                 self.assertIsInstance(content, bytes)
         self.assertEqual(TASKS[0].files["idées.txt"].count(b"\r\n"), 3)  # text files as Windows writes them, for everybody
+
+    def test_the_published_sets_did_not_change(self):
+        """Results already published are compared on these sets: what is new goes into the next set."""
+        for name, published in PUBLISHED.items():
+            data = json.loads((tasks.DATA.parent / name).read_text(encoding="utf-8"))
+            now = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+            self.assertEqual(now, published, f"data/{name} is published and results are compared on it: "
+                                             "put a new task or document in the set fr-2 (see CONTRIBUTING.md)")
 
     def test_a_right_result_passes(self):
         for task in TASKS:
@@ -373,8 +384,8 @@ class TheTrial(ServerTest):
         code: the first text of a three-part tuple, inside a function ("7" stands for a computed part). Three plain texts
         are a list of names, not a criterion."""
         names = set()
-        for module in (fr_1, tools, office):
-            for function in ast.walk(ast.parse(Path(module.__file__).read_text(encoding="utf-8"))):
+        for path in (*sorted(Path(tasks.__file__).parent.glob("*.py")), Path(office.__file__)):  # every set, as soon as it is added
+            for function in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 for node in ast.walk(function) if isinstance(function, ast.FunctionDef) else ():
                     first = node.elts[0] if isinstance(node, ast.Tuple) and len(node.elts) == 3 else None
                     if first and all(isinstance(part, ast.Constant) and isinstance(part.value, str) for part in node.elts):
@@ -387,7 +398,8 @@ class TheTrial(ServerTest):
         self.assertEqual(words.said("unknown text", words.load("fr")), "unknown text")
         for code in set(words.languages()) - {"en"}:
             table = words.load(code)
-            self.assertEqual(sorted(name for name in names if words.said(name, table) == name), [], code)
+            self.assertEqual(sorted(name for name in names if words.said(name, table) == name), [],
+                             f"these criteria have no text yet in the table 'said' of localbench/lang/{code}.json")
 
     def bench_report(self, folder):
         import contextlib

@@ -96,7 +96,7 @@ Count a quarter of an hour to half an hour for the 24 tasks, more with a slow mo
 server must handle tool calls. The agent tool is told that the model has a context window of 65,536
 tokens and reads images: if yours does not, change `context` and `images` in the `[agent]` table
 ([bench.example.toml](bench.example.toml) shows every setting). I ran it with Docker and with
-Podman (without root), both inside WSL.
+Podman (without root) inside WSL, and with Docker Desktop.
 
 #### On Windows, without a container
 
@@ -496,10 +496,10 @@ python -m unittest tests.test_sandbox
 ## Contributing
 
 Your results are what helps most; a task, a document or an adapter is welcome too.
-[CONTRIBUTING.md](CONTRIBUTING.md) says how, and what a contribution must respect: the bench itself needs
-Python alone (a tool a task needs is an option of the sandbox), invented data, everything checked by a
-program, the published sets left as they are. A coding agent
-reads [AGENTS.md](AGENTS.md). The tests run on Windows, Linux and macOS for every pull request.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how, with three rules: a program checks every result, the
+data is invented, and the bench itself needs Python alone (a tool a task needs is an option of the
+sandbox). The tests say the rest, and run on Windows, Linux and macOS for every pull request. A
+coding agent reads [AGENTS.md](AGENTS.md).
 
 ## Licence
 

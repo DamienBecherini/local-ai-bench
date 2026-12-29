@@ -50,11 +50,14 @@ def no_agent_installed(box, command):
 
 
 class FakeSandbox:
-    def __init__(self, runs=no_agent_installed, browser="Chromium 1.0"):
-        self.boxes, self.commands, self.runs, self.browser = [], [], runs, browser
+    def __init__(self, runs=no_agent_installed, browser="Chromium 1.0", says=()):
+        self.boxes, self.commands, self.runs, self.browser, self.says = [], [], runs, browser, list(says)
 
     def describe(self):
         return {"adapter": "fake", "network": "none"}
+
+    def notices(self):
+        return self.says
 
     def open(self):
         self.boxes.append(FakeBox(self))

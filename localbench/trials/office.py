@@ -138,6 +138,8 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
         if not isinstance(settings[name], int) or settings[name] < 1:
             raise SettingsError(f"'{name}' is a whole number, 1 or more")
     chosen = [task for task in every if not settings["only"] or task.id in settings["only"]]
+    for name, values in sandbox.notices():  # what this sandbox lets a model see: said before anything runs in it
+        say(words[name].format(**values))
     offered = offers(sandbox, {need for task in chosen for need in task.needs})
     skipped = [task for task in chosen if not all(offered[need] for need in task.needs)]
     chosen = [task for task in chosen if task not in skipped]

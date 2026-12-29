@@ -68,6 +68,7 @@
  "office_failed": "Erreur, arrêt ici ({error})",
  "office_skipped_line": "Sautées, le bac à sable n'a pas ce qu'elles demandent : {names}",
  "office_skipped_cell": "sautée",
+ "sandbox_windows_sees": "Ce bac à sable cache vos fichiers et le réseau au modèle, mais pas ce que Windows montre à toute application : un programme du modèle peut lire vos variables d'environnement, le nom des documents ouverts récemment et les réglages de Windows. Il n'a pas de réseau pour les envoyer, et rien de ce qu'écrit le modèle ne va dans le fichier de résultat (les traces, si vous les gardez, le contiennent). Pour un bac qui ne montre rien de l'ordinateur, utilisez un conteneur : voir le README.",
  "office_skipped": "{name} : sautée, ce bac à sable n'a pas : {needs} (voir le README pour le construire avec)",
  "col_task": "Tâche",
  "col_done": "Réussie",

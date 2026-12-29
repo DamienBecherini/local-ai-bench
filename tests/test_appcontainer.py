@@ -53,6 +53,29 @@ class TheRightsOfAFolder(unittest.TestCase):
             self.assertIsNone(appcontainer.changed(rights, SID, appcontainer.SEE_IT_IS_THERE), rights)
 
 
+class WhatLooksLikeASecret(unittest.TestCase):
+    def test_the_names_that_stop_the_trial(self):
+        for name in ("OPENAI_API_KEY", "GH_TOKEN", "client_secret", "DB_PASSWORD", "PGPWD", "AZURE_CREDENTIALS"):
+            self.assertTrue(appcontainer.LOOKS_SECRET.search(name), name)
+        for name in ("Path", "TEMP", "OneDrive", "JAVA_HOME", "NUMBER_OF_PROCESSORS", "ComSpec"):
+            self.assertFalse(appcontainer.LOOKS_SECRET.search(name), name)
+
+    @unittest.skipUnless(BUILT, "Windows, and the sandbox built")
+    def test_a_variable_named_like_a_secret_stops_the_trial_until_the_person_has_looked(self):
+        with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: ["MY_API_KEY"]):
+            with self.assertRaises(appcontainer.SettingsError) as stopped:
+                appcontainer.create({}).notices()
+            self.assertIn("MY_API_KEY", str(stopped.exception))
+            self.assertIn("variables_checked = true", str(stopped.exception))
+            self.assertEqual(appcontainer.create({"variables_checked": True}).notices(), [("sandbox_windows_sees", {})])
+        with unittest.mock.patch.object(appcontainer, "secret_looking", lambda: []):
+            self.assertEqual(appcontainer.create({}).notices(), [("sandbox_windows_sees", {})])
+
+    @unittest.skipUnless(sys.platform == "win32", "the registry of Windows")
+    def test_only_names_are_read(self):
+        self.assertTrue(all(isinstance(name, str) and appcontainer.LOOKS_SECRET.search(name) for name in appcontainer.secret_looking()))
+
+
 class TheNameOfAFileGivenToTheSandbox(unittest.TestCase):
     def test_a_name_stays_in_the_work_folder(self):
         self.assertEqual(appcontainer.inside_the_folder("start/notes.txt").parts, ("start", "notes.txt"))

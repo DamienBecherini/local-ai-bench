@@ -111,6 +111,11 @@ class Sandbox(Protocol):
         """What goes into the result: the adapter and what it guarantees (files, network, rights, limits).
         Two sandboxes do not protect the same way, so a result says which one was used."""
 
+    def notices(self) -> list[tuple[str, dict]]:
+        """What the person must read before a model works in it: what a program of this sandbox can see of the
+        computer, as message names (localbench/lang) with their values. Empty when it sees nothing. Raises
+        SettingsError when the person has something to do first."""
+
     def open(self) -> Workspace:
         """A new, empty sandbox. Raises SettingsError when it cannot be made (tool missing, image missing)."""
 

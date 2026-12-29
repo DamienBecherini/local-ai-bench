@@ -59,6 +59,8 @@ Settings, from the [sandbox] table:
     folder     where the image and the folders of the tasks are; empty: local-ai-bench in ProgramData
                (two folders above it, so two folders to open with the command above)
     memory, processes   the limits
+    variables_checked   true once you have looked at the environment variables whose name looks like a secret
+                        (the bench stops and names them): a program of the sandbox can read them
 """
 from __future__ import annotations
 
@@ -80,7 +82,11 @@ from ..door import Answer, Door
 from ..ports import SettingsError
 from .reading import CUT, MOST_BYTES_OUT, MOST_PRINTED, watch
 
-DEFAULTS = {"folder": "", "memory": "4g", "processes": 512}
+DEFAULTS = {"folder": "", "memory": "4g", "processes": 512, "variables_checked": False}
+# Where Windows keeps the environment variables, of the person then of the computer: a program of the sandbox can read
+# both. A name that looks like a secret stops the trial until the person has looked (never the value: it is not read).
+VARIABLES = (("HKEY_CURRENT_USER", "Environment"), ("HKEY_LOCAL_MACHINE", "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"))
+LOOKS_SECRET = re.compile(r"key|token|secret|passw|pwd|credential", re.IGNORECASE)
 PROFILE = "local-ai-bench.sandbox"  # the name Windows knows this sandbox by
 INSIDE = Path(__file__).with_name("inside.py")
 DESCRIPTION = "image.json"  # in the image: what it was built from
@@ -458,6 +464,20 @@ def removed(folder: Path) -> None:
             return
 
 
+def secret_looking() -> list[str]:
+    """The names of the environment variables Windows keeps, of the person and of the computer, that look like a
+    secret. The names only: the values are not read."""
+    import winreg
+    names = []
+    for root, place in VARIABLES:
+        try:
+            with winreg.OpenKey(getattr(winreg, root), place) as key:
+                names += [winreg.EnumValue(key, index)[0] for index in range(winreg.QueryInfoKey(key)[1])]
+        except OSError:
+            pass
+    return sorted({name for name in names if LOOKS_SECRET.search(name)})
+
+
 def default_folder() -> Path:
     return Path(os.environ.get("ProgramData") or "C:/ProgramData") / "local-ai-bench"
 
@@ -483,7 +503,16 @@ class AppContainer:
     def describe(self) -> dict:
         return {"adapter": "appcontainer", "tool": "windows-appcontainer", "image": {name: str(self.built.get(name, "?")) for name in ("python", "node")},
                 "network": "none", "files": "its own folder, nothing of the person", "user": "AppContainer without capability, low integrity",
+                "sees": "system folders, account name, what the registry opens to every application",
                 "limits": {name: self.settings[name] for name in ("memory", "processes")}}
+
+    def notices(self) -> list[tuple[str, dict]]:
+        names = secret_looking()
+        if names and self.settings["variables_checked"] is not True:
+            raise SettingsError("a model working in the Windows sandbox can read the environment variables Windows keeps, and these have the "
+                                f"name of a secret: {', '.join(names)}. Remove them, or use the container sandbox (see the README). If they hold "
+                                "nothing secret, say so in bench.toml: [sandbox] variables_checked = true")
+        return [("sandbox_windows_sees", {})]
 
     def open(self) -> Box:
         return Box(self)

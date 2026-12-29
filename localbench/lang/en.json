@@ -68,6 +68,7 @@
  "office_failed": "Error, stopped here ({error})",
  "office_skipped_line": "Skipped, the sandbox does not hold what they need: {names}",
  "office_skipped_cell": "skipped",
+ "sandbox_windows_sees": "This sandbox hides your files and the network from the model, but not what Windows shows to every application: a program of the model can read your environment variables, the names of the documents you opened lately and the settings of Windows. It has no network to send them anywhere, and nothing the model writes goes into the result file (the traces, if you keep them, do hold it). For a sandbox that shows nothing of the computer, use a container: see the README.",
  "office_skipped": "{name}: skipped, this sandbox has no {needs} (see the README to build it with one)",
  "col_task": "Task",
  "col_done": "Done",

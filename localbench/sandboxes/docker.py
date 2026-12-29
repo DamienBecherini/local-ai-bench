@@ -179,6 +179,9 @@ class Docker:
                 "network": "none", "files": "copied in, nothing shared", "user": "not root, no capability, read-only system",
                 "limits": {name: self.settings[name] for name in ("memory", "cpus", "processes")}}
 
+    def notices(self) -> list:
+        return []  # a container sees nothing of the computer
+
     def open(self) -> Container:
         return Container(self.settings)
 

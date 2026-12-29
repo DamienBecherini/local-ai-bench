@@ -146,6 +146,12 @@ class TheTrial(ServerTest):
         self.assertEqual(doc["settings"]["thinking"], "low")
         self.assertTrue(doc["complete"])
 
+    def test_what_the_sandbox_lets_a_model_see_is_said_before_anything_runs(self):
+        code, out, _, _ = self.office(careful, "--only", "sort-files", sandbox=FakeSandbox(says=[("sandbox_windows_sees", {})]))
+        self.assertEqual(code, 0)
+        self.assertIn("can read your environment variables", out)
+        self.assertLess(out.index("can read your environment variables"), out.index("sort-files"))
+
     def test_a_result_holds_scores_only(self):
         _, _, _, folder = self.office(careful_but("sort-files"), "--only", "sort-files,find-fact")
         doc = self.result(folder)

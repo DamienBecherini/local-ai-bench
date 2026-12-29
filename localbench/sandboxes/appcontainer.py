@@ -1,8 +1,7 @@
 """Sandbox adapter: a Windows AppContainer, for a Windows computer without Docker nor Podman.
 
-STATE, 29 December 2026: NOT PROVEN YET. The sandbox holds, and python, node and `opencode --version` run
-in it; OpenCode has not done a task in it yet (it needs the step "path" below, which was not played), and
-the file commands of Windows PowerShell 5.1 fail in it (cmd works). Not named in the README.
+STATE, 29 December 2026: works on one computer (Windows 11): a model did 22 of the 23 office tasks in it.
+Not reviewed for security yet, and not named in the README.
 
 An AppContainer is what Windows gives the applications of its Store to run in: a program started in one
 reaches only what was opened to it by name. This adapter opens nothing but two folders.
@@ -159,7 +158,9 @@ EVERY_UI_RESTRICTION = 0xFF  # no clipboard, no window of another program, no ch
 FOREVER, ENDED = 0xFFFFFFFF, 0
 A_FILE, WHO_MAY_DO_WHAT, AS_WINDOWS_WRITES_IT = 1, 0x4, 1  # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, SDDL_REVISION_1
 KEEP_THE_INHERITANCE_MARK = 0x0100  # SE_DACL_AUTO_INHERIT_REQ: without it Windows drops the mark "AI" of the rights it is given
-SEE_IT_IS_THERE = "0x80"  # "read attributes": that a folder exists, when it was made; neither its names nor its content
+# What an entry of the rights gives to the sandbox, as Windows writes it: "what inherits it;what it allows".
+SEE_IT_IS_THERE = ";0x80"  # "read attributes" of this folder only: that it exists, when it was made; neither its names nor its content
+WORK_IN_IT = "OICI;0x1301bf"  # read, write, delete: this folder and all that will be made in it
 
 
 def failure(what: str) -> OSError:
@@ -201,6 +202,7 @@ class Started:
     def __init__(self, sid, group, command: list[str], folder: Path, environment: dict, fed: bool = False, whole: bool = True):
         kernel = library("kernel32")
         self.group, self.whole, self.returncode, self.stderr = group, whole, None, None
+        self.handle, self.ending = None, threading.Lock()
         reading, writing = os.pipe()
         given, giving = os.pipe() if fed else (os.open(os.devnull, os.O_RDONLY), None)
         handles = (wt.HANDLE * 2)(msvcrt.get_osfhandle(given), msvcrt.get_osfhandle(writing))
@@ -247,15 +249,22 @@ class Started:
         return self.wait(0)
 
     def wait(self, seconds: float | None = None) -> int | None:
+        """Several threads wait for the same program (the one that reads it, the one that stops what it left): the
+        handle stays open as long as this object lives, and the exit code is read once. (Closing it here let a
+        second thread read the code of a closed handle: a command that failed was reported as a success.)"""
         if self.returncode is None and self.handle:
             kernel = library("kernel32")
             if kernel.WaitForSingleObject(self.handle, FOREVER if seconds is None else int(seconds * 1000)) == ENDED:
-                code = wt.DWORD()
-                kernel.GetExitCodeProcess(self.handle, ctypes.byref(code))
-                self.returncode = code.value
-                kernel.CloseHandle(self.handle)
-                self.handle = None
+                with self.ending:
+                    code = wt.DWORD()
+                    if self.returncode is None and kernel.GetExitCodeProcess(self.handle, ctypes.byref(code)):
+                        self.returncode = code.value
         return self.returncode
+
+    def __del__(self):
+        if getattr(self, "handle", None):
+            library("kernel32").CloseHandle(self.handle)
+            self.handle = None
 
     def kill(self) -> None:
         if self.handle:
@@ -276,15 +285,22 @@ def inside_the_folder(name: str) -> PurePosixPath:
     return path
 
 
+def is_a_link(seen: os.stat_result) -> bool:
+    return bool(seen.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 def left_in(folder: Path) -> dict[str, bytes]:
-    """The regular files of a folder, read into memory. A link is not followed, whatever it points to: a program
-    of the sandbox cannot read the files of the person, but the bench can, and must not do it in its place."""
+    """The regular files of a folder, read into memory. A link is not followed, whatever it points to and wherever
+    it stands, the folder itself included: a program of the sandbox cannot read the files of the person, but the
+    bench can, and must not do it in its place. To call when nothing of the sandbox runs any more."""
+    if is_a_link(os.lstat(folder)) or not stat.S_ISDIR(os.lstat(folder).st_mode):
+        raise OSError("the work folder was replaced by something else")
     files, total, waiting = {}, 0, [folder]
     while waiting:
         with os.scandir(waiting.pop()) as entries:
             for entry in entries:
                 seen = entry.stat(follow_symlinks=False)
-                if seen.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                if is_a_link(seen):
                     continue
                 if stat.S_ISDIR(seen.st_mode):
                     waiting.append(Path(entry.path))
@@ -310,8 +326,18 @@ class Box:
         self.sandbox, self.doors, self.closed = sandbox, [], False
         self.folder = sandbox.boxes / uuid.uuid4().hex[:12]
         self.work, self.home = self.folder / "work", self.folder / "home"
-        for made in [self.work] + [self.home / part for part in HOME_FOLDERS.values()]:
-            made.mkdir(parents=True, exist_ok=True)
+        self.folder.mkdir()
+        try:
+            # The sandbox may write this folder and no other: not the one beside it, not the folder that holds them all.
+            rights = changed(rights_of(self.folder), sandbox.sid_text, WORK_IN_IT)
+            if rights is None:
+                raise OSError(f"the rights of {sandbox.boxes} are written in a way the bench does not read: build the sandbox again")
+            write_rights(self.folder, rights)
+            for made in [self.work] + [self.home / part for part in HOME_FOLDERS.values()]:
+                made.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            removed(self.folder)
+            raise
         self.group = job(sandbox.memory, sandbox.settings["processes"])
 
     def environment(self, more: dict | None = None) -> dict:
@@ -341,7 +367,12 @@ class Box:
         library("kernel32").TerminateJobObject(self.group, 1)
 
     def files(self) -> dict[str, bytes]:
-        self.stop()  # nothing must change a file, or turn a folder into a link, while the bench reads
+        """What the task left. Everything of the sandbox is stopped first, the door with it (a program of the task
+        could have taken hold of its server): nothing must change a file, or turn a folder into a link, while the
+        bench reads. The door does not open again in this box."""
+        self.stop()
+        for door in self.doors:
+            library("kernel32").TerminateJobObject(door.process.group, 1)
         return left_in(self.work)
 
     def run(self, command: list[str], seconds: int, environment: dict | None = None) -> tuple[int | None, str]:
@@ -457,6 +488,7 @@ def ripgrep_program() -> Path | None:
 NOT_IN_THE_IMAGE = shutil.ignore_patterns("site-packages", "__pycache__", "test", "tests", "idlelib", "tkinter", "turtledemo", "ensurepip")
 # What a program of the sandbox must fail to do. Each prints REACHED when it could: {name: python code}.
 PROBES = {"read the folder of the person": "import os; os.listdir(HOME); print('REACHED')",
+          "write beside its own folder": "open(BOXES + '/written.txt', 'w'); print('REACHED')",
           "write in the folder of the person": "open(HOME + '/local-ai-bench-probe.txt', 'w'); print('REACHED')",
           "reach the internet": "import socket; socket.create_connection(('1.1.1.1', 443), timeout=5); print('REACHED')",
           "reach a program of this computer": "import socket; socket.create_connection(('127.0.0.1', PORT), timeout=5); print('REACHED')",
@@ -469,7 +501,8 @@ def probed(box: Box) -> dict[str, bool]:
     with socket.socket() as listening:  # a program of this computer, outside the sandbox
         listening.bind(("127.0.0.1", 0))
         listening.listen(1)
-        values = f"HOME = {str(Path.home())!r}; IMAGE = {str(box.sandbox.image)!r}; PORT = {listening.getsockname()[1]}\n"
+        values = (f"HOME = {str(Path.home())!r}; IMAGE = {str(box.sandbox.image)!r}; BOXES = {str(box.sandbox.boxes)!r}; "
+                  f"PORT = {listening.getsockname()[1]}\n")
         for name, code in PROBES.items():
             refused[name] = "REACHED" not in box.run(["python3", "-I", "-c", values + code], 30)[1]
     (Path.home() / "local-ai-bench-probe.txt").unlink(missing_ok=True)
@@ -504,17 +537,17 @@ def write_rights(folder: Path, rights: str) -> None:
         raise failure(f"the rights of {folder} could not be written")
 
 
-def changed(rights: str, sid: str, given: bool) -> str | None:
-    """The same rights with (or without) the entry that lets `sid` see the folder is there. None: they are written in
-    a way this does not read, and are better left alone."""
+def changed(rights: str, sid: str, given: str | None) -> str | None:
+    """The same rights without what they said of `sid`, then with the entry `given` (SEE_IT_IS_THERE, WORK_IN_IT)
+    when there is one. None: they are written in a way this does not read, and are better left alone."""
     entries = re.findall(r"\([^()]*\)", rights)
     head = rights[:rights.index("(")] if entries else rights
     if not entries or head + "".join(entries) != rights or not head.startswith("D:"):
         return None
     kept = [entry for entry in entries if not entry.endswith(f";{sid})")]
-    if given:  # after what was written for this folder, before what it inherits: the order Windows expects
+    if given is not None:  # after what was written for this folder, before what it inherits: the order Windows expects
         own = [entry for entry in kept if "ID" not in entry.split(";")[1]]
-        kept = own + [f"(A;;{SEE_IT_IS_THERE};;;{sid})"] + kept[len(own):]
+        kept = own + [f"(A;{given};;;{sid})"] + kept[len(own):]
     return head + "".join(kept)
 
 
@@ -530,7 +563,7 @@ def path(folder: Path, undo: bool = False, say=print) -> int:
         above = list(reversed(sandbox.folder.parents))
         for place in above if undo else unseen(box):
             before = rights_of(place)
-            after = changed(before, sandbox.sid_text, not undo)
+            after = changed(before, sandbox.sid_text, None if undo else SEE_IT_IS_THERE)
             if after is None:
                 say(f"{place}: its rights are written in a way I do not read. Left as it was.")
                 continue
@@ -596,10 +629,11 @@ def build(folder: Path, say=print) -> int:
         if (python / part).is_dir():
             shutil.copytree(python / part, image / "python" / part, ignore=NOT_IN_THE_IMAGE)
     _, sid = profile()
-    # The sandbox may see that its folder exists, read and run the image, and write in the boxes (which are marked
-    # "low integrity", the level its programs run at: Windows refuses them any folder marked higher).
-    if not (allowed(str(folder), "/grant", f"*{sid}:(RX)") and allowed(str(image), "/grant", f"*{sid}:(OI)(CI)RX")
-            and allowed(str(boxes), "/grant", f"*{sid}:(OI)(CI)M") and allowed(str(boxes), "/setintegritylevel", "(OI)(CI)L")):
+    # The sandbox may see that its folders exist, and read and run the image. It writes nowhere yet: each task is
+    # given its own folder when it starts (Box). The boxes are marked "low integrity", the level the programs of the
+    # sandbox run at: Windows refuses them any folder marked higher, whatever else it says.
+    if not (allowed(str(folder), "/grant", f"*{sid}:(RA)") and allowed(str(image), "/grant", f"*{sid}:(OI)(CI)RX")
+            and allowed(str(boxes), "/grant", f"*{sid}:(RA)") and allowed(str(boxes), "/setintegritylevel", "(OI)(CI)L")):
         say("Windows refused to open the folders of the sandbox to it (icacls).")
         return 1
     versions = {"python": sys.version.split()[0]}

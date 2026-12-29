@@ -337,6 +337,10 @@ It gathers the most recent result of each trial found in `my-results` into one M
 - for each trial: date, settings, graphics memory in use and RAM free at the start, mains or battery,
   the table of results with my reference run next to it, and your `--note`.
 
+The reference run shown is the one made the most like yours: same thinking level, same sandbox
+(container or Windows sandbox), same agent tool. When none matches, the page says what differs, and
+that the two columns do not compare as they are.
+
 `python bench.py machine` shows what the bench reads on your computer before any trial.
 
 To publish: paste the report in an issue of this repository, or add your `.json` files to

@@ -359,6 +359,10 @@ Il réunit le résultat le plus récent de chaque épreuve trouvé dans `my-resu
 - pour chaque épreuve : date, réglages, mémoire de la carte utilisée et RAM libre au départ, secteur
   ou batterie, le tableau des résultats avec ma mesure de référence à côté, et votre `--note`.
 
+La mesure de référence affichée est celle qui a été faite le plus comme la vôtre : même niveau de
+réflexion, même bac à sable (conteneur ou bac de Windows), même outil d'agent. Quand aucune ne
+correspond, la page dit ce qui diffère, et que les deux colonnes ne se comparent pas telles quelles.
+
 `python bench.py machine` montre ce que le banc lit sur votre ordinateur, avant toute épreuve.
 
 Pour publier : collez le rapport dans un ticket (« issue ») de ce dépôt, ou ajoutez vos fichiers

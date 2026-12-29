@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import locale
 import os
+import re
 from pathlib import Path
 
 FOLDER = Path(__file__).parent / "lang"
@@ -27,6 +28,23 @@ def system_language() -> str:
     except ValueError:
         code = ""
     return code[:2] if code[:2] in languages() else "en"
+
+
+def said(text: object, words: dict) -> str:
+    """A text written in a result file (a criterion, what a sandbox says of itself), in the language of the person.
+
+    A result is written once, in English, whoever reads it: the table "said" of a language gives its own text for
+    each. A key holding "{}" stands for every text of that shape ("{} exists"). A text the table does not know is
+    shown as it is."""
+    table, text = words["said"], str(text)
+    if text in table:
+        return table[text]
+    for shape, mine in table.items():
+        if "{}" in shape:
+            found = re.fullmatch(re.escape(shape).replace(re.escape("{}"), "(.+)"), text)
+            if found:
+                return mine.format(*found.groups())
+    return text
 
 
 def printable(text: object, most: int = 300) -> str:

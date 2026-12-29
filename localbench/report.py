@@ -2,8 +2,9 @@
 
 It gathers the most recent result of each trial and says what is needed to compare it with somebody
 else's: system, graphics card and its memory, RAM, processor, model, engine, settings, and what was
-already running at the start. The reference runs of the repository (results/reference/) are shown next
-to the numbers when they exist.
+already running at the start. A reference run of the repository (results/reference/) is shown next to
+the numbers when there is one: the one made the most like the run of the person, and the page says what
+still differs.
 """
 from __future__ import annotations
 
@@ -12,14 +13,37 @@ from datetime import datetime
 from pathlib import Path
 
 from . import NAME, VERSION, results, trials
+from .words import said
 
 REFERENCE = Path(__file__).resolve().parent.parent / "results" / "reference"
 ISSUES = "https://github.com/DamienBecherini/local-ai-bench/issues/new"
 
 
+# What two runs must have in common for their numbers to compare: where it is read in a result, and the
+# message that says a difference. A new thing to compare is a new line here.
+SAME = (("reference_thinking", lambda doc: doc["settings"].get("thinking")),
+        ("reference_sandbox", lambda doc: (doc.get("sandbox") or {}).get("adapter")),
+        ("reference_agent", lambda doc: (doc.get("agent") or {}).get("adapter")))
+
+
 def readable(doc: dict) -> bool:
     """A result of a trial this version knows, with all its parts: the report reads nothing else."""
     return doc["bench"]["trial"] in trials.names() and results.whole(doc)
+
+
+def references() -> dict[str, list[dict]]:
+    """The reference runs of each trial: the main one first, then the others (results/reference/more/)."""
+    found = {trial: [doc] for trial, doc in (results.latest(REFERENCE, readable) if REFERENCE.is_dir() else {}).items()}
+    for path in sorted((REFERENCE / "more").glob("*.json")):
+        doc = results.read(path)
+        if doc and readable(doc):
+            found.setdefault(doc["bench"]["trial"], []).append(doc)
+    return found
+
+
+def closest(doc: dict, runs: list[dict]) -> dict | None:
+    """The reference run made the most like this one (see SAME); the first one when several are as close."""
+    return max(runs, key=lambda run: sum(read(run) == read(doc) for _, read in SAME), default=None)
 
 
 def identity(doc: dict) -> tuple:
@@ -52,7 +76,7 @@ def setting(value) -> str:
 
 
 def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> list[str]:
-    """`docs`: the result of each trial, by trial name; `references`: the reference runs, same shape."""
+    """`docs`: the result of each trial, by trial name; `references`: the reference run to show next to each."""
     first = max(docs.values(), key=lambda doc: (doc["bench"]["date"], doc["bench"].get("time", "")))
     machine, candidate, unknown = first["machine"], first["candidate"], words["unknown"]
     ram = words["gb"].format(value=machine["ram_gb"]) if machine.get("ram_gb") else unknown
@@ -83,8 +107,8 @@ def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> li
             out.append(words["judge_none"])
         for kind in ("agent", "sandbox"):  # where the model was allowed to act, and through which tool
             if isinstance(doc.get(kind), dict):
-                out.append(words["used_" + kind].format(details=", ".join(f"{name} {setting(value)}" for name, value in doc[kind].items()
-                                                                          if not isinstance(value, dict))))
+                out.append(words["used_" + kind].format(details=words["between"].join(  # not a comma: a value can hold one
+                    f"{said(name, words)} {said(setting(value), words)}" for name, value in doc[kind].items() if not isinstance(value, dict))))
         if identity(doc) != identity(first):
             out.append(words["other_machine"].format(gpu=results.cards(doc["machine"], words) or unknown, model=doc["candidate"]["model"]))
         if not doc.get("complete", True):
@@ -95,9 +119,10 @@ def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> li
         if reference:
             out += ["", words["reference"].format(gpu=results.cards(reference["machine"], words) or unknown,
                                                   model=reference["candidate"]["model"], date=reference["bench"]["date"])]
-            mine, theirs = doc["settings"].get("thinking"), reference["settings"].get("thinking")
-            if mine != theirs:  # the same model at another level is another candidate
-                out.append(words["reference_thinking"].format(mine=setting(mine), theirs=setting(theirs)))
+            for message, read in SAME:  # the same model at another level, or in another sandbox, is another candidate
+                mine, theirs = read(doc), read(reference)
+                if mine != theirs:
+                    out.append(words[message].format(mine=setting(mine), theirs=setting(theirs)))
     return out
 
 
@@ -106,7 +131,8 @@ def make(folder: Path, words: dict) -> tuple[Path | None, list[str]]:
     docs = results.latest(folder, readable) if folder.is_dir() else {}
     if not docs:
         return None, []
-    lines = build(docs, results.latest(REFERENCE, readable) if REFERENCE.is_dir() else {}, words)
+    known = references()
+    lines = build(docs, {trial: closest(doc, known.get(trial, [])) for trial, doc in docs.items()}, words)
     path = folder / f"report-{datetime.now():%Y%m%d-%H%M}.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return path, lines

@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import tasks
 from ..ports import AgentTool, Candidate, Sandbox, SettingsError
 from ..tasks.tools import OFFERS, Work
-from ..words import duration, printable
+from ..words import duration, printable, said
 
 DEFAULTS = {"data": "fr-1", "thinking": "low", "runs": 1, "only": [], "seconds": 420, "traces": ""}
 NEEDS = ("sandbox", "agent")  # the adapters this trial uses besides the candidate, built from the settings of the same name
@@ -164,7 +164,7 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
                                                     time=duration(result["seconds"], words), turns=result["turns"]))
                 for name, passed, detail in criteria:
                     if passed is False:
-                        say(words["office_criterion"].format(name=name, detail=printable(detail, LONGEST_DETAIL)).rstrip(" :"))
+                        say(words["office_criterion"].format(name=said(name, words), detail=printable(detail, LONGEST_DETAIL)).rstrip(" :"))
     except SettingsError as error:  # a setting that cannot be used: said as such when nothing was measured yet
         if not results:
             raise
@@ -209,7 +209,8 @@ def lines(document: dict, words: dict) -> list[str]:
         out.append(words["office_skipped_line"].format(names=", ".join(document["settings"]["skipped"])))
     for name, task in total.items():
         if task["failed"]:
-            failed = [criterion if task["given"] == 1 else f"{criterion} ({count}/{task['given']})" for criterion, count in task["failed"].items()]
+            failed = [said(criterion, words) if task["given"] == 1 else f"{said(criterion, words)} ({count}/{task['given']})"
+                      for criterion, count in task["failed"].items()]
             out.append(words["office_missed"].format(name=name, criteria=", ".join(failed)))
     return out
 

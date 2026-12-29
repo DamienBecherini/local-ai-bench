@@ -151,6 +151,27 @@ class Report(ServerTest):
         page = "\n".join(report.build({"speed": speed_doc, "vision": other}, {}, words.load("en")))
         self.assertIn("another computer or model than the one above", page)
 
+    def test_the_reference_run_made_the_same_way_is_the_one_shown(self):
+        runs = report.references()["office"]
+        windows = next(run for run in runs if run["sandbox"]["adapter"] == "appcontainer")
+        self.assertIs(report.closest(windows, runs), windows)
+        self.assertIs(report.closest(runs[0], runs), runs[0])
+        thinking_more = json.loads(json.dumps(runs[0]))
+        thinking_more["settings"]["thinking"] = "medium"
+        self.assertEqual(report.closest(thinking_more, runs)["settings"]["thinking"], "medium")
+        self.assertIsNone(report.closest(windows, []))
+
+    def test_a_report_in_french_says_the_criteria_and_the_sandbox_in_french(self):
+        runs = report.references()["office"]
+        windows = next(run for run in runs if run["sandbox"]["adapter"] == "appcontainer")
+        page = "\n".join(report.build({"office": windows}, {"office": runs[0]}, words.load("fr")))
+        for expected in ("rien d'autre dans le dossier (1/3)", "réseau aucun ; fichiers son propre dossier, rien de la personne",
+                         "Bac à sable : appcontainer ici, docker dans la mesure de référence."):
+            self.assertIn(expected, page)
+        for english in ("nothing else in the folder", "its own folder", "no file that was not asked for", "network none"):
+            self.assertNotIn(english, page)
+        self.assertIn("nothing else in the folder (1/3)", "\n".join(report.build({"office": windows}, {}, words.load("en"))))
+
 
 if __name__ == "__main__":
     unittest.main()

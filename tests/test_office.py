@@ -1,5 +1,6 @@
 """Tests of the office trial: the tasks and their checks, the trial with a fake sandbox and a fake agent,
 and the OpenCode adapter on what OpenCode prints."""
+import ast
 import json
 import re
 import tempfile
@@ -342,7 +343,7 @@ class TheTrial(ServerTest):
         self.assertIn("## Office tasks through an agent tool", out)
         self.assertIn("| web-page | 0 / 2 |", out)
         self.assertIn("| **Total** | **2 / 4** |", out)
-        self.assertIn("Sandbox: adapter fake, network none.", out)
+        self.assertIn("Sandbox: adapter fake; network none.", out)
         self.assertIn("seconds 420, tasks find-fact web-page.", out)  # an empty list (no task skipped) is not a setting to show
         self.assertIn("  not done: web-page (index.html exists (2/2))", out)
 
@@ -355,10 +356,38 @@ class TheTrial(ServerTest):
 
     def test_the_report_says_when_the_reference_run_asked_for_another_thinking_level(self):
         _, _, _, folder = self.office(careful, "--only", "find-fact")
-        self.assertNotIn("in the reference run", self.bench_report(folder)[1])  # same level as the reference run: nothing to say
+        self.assertNotIn("Thinking asked: low here", self.bench_report(folder)[1])  # same level as the reference run: nothing to say
         _, _, _, folder = self.office(careful, "--only", "find-fact", "--thinking", "medium")
-        self.assertIn("Thinking asked: medium here, low in the reference run. The two columns do not compare as they are.",
+        self.assertNotIn("Thinking asked: medium here", self.bench_report(folder)[1])  # the reference run made at that level is shown
+        _, _, _, folder = self.office(careful, "--only", "find-fact", "--thinking", "high")
+        self.assertIn("Thinking asked: high here, low in the reference run. The two columns do not compare as they are.",
                       self.bench_report(folder)[1])
+
+    def test_the_report_says_when_the_reference_run_was_made_in_another_sandbox(self):
+        _, _, _, folder = self.office(careful, "--only", "find-fact")
+        self.assertIn("Sandbox: fake here, docker in the reference run. The model does not work with the same tools in both",
+                      self.bench_report(folder)[1])
+
+    def test_every_criterion_has_its_text_in_every_language(self):
+        """A result names its criteria in English; the person reads them in their language. The names are found in the
+        code: the first text of a three-part tuple, inside a function ("7" stands for a computed part). Three plain texts
+        are a list of names, not a criterion."""
+        names = set()
+        for module in (fr_1, tools, office):
+            for function in ast.walk(ast.parse(Path(module.__file__).read_text(encoding="utf-8"))):
+                for node in ast.walk(function) if isinstance(function, ast.FunctionDef) else ():
+                    first = node.elts[0] if isinstance(node, ast.Tuple) and len(node.elts) == 3 else None
+                    if first and all(isinstance(part, ast.Constant) and isinstance(part.value, str) for part in node.elts):
+                        continue
+                    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                        names.add(first.value)
+                    elif isinstance(first, ast.JoinedStr):
+                        names.add("".join(part.value if isinstance(part, ast.Constant) else "7" for part in first.values))
+        self.assertGreater(len(names), 40)
+        self.assertEqual(words.said("unknown text", words.load("fr")), "unknown text")
+        for code in set(words.languages()) - {"en"}:
+            table = words.load(code)
+            self.assertEqual(sorted(name for name in names if words.said(name, table) == name), [], code)
 
     def bench_report(self, folder):
         import contextlib

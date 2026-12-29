@@ -6,13 +6,12 @@ import tempfile
 import threading
 import unittest
 import unittest.mock
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from localbench import cli, results
 from localbench.candidates import openai
 from localbench.ports import SettingsError
-from tests.fake import FakeServer, ServerTest
+from tests.fake import FakeServer, Server, ServerTest
 
 
 class NothingPrivateInAResult(ServerTest):
@@ -89,7 +88,7 @@ class WhereTheKeyGoes(ServerTest):
     def test_a_redirection_is_not_followed(self):
         """The first fake server sends everybody to a second one: the key must not reach the second."""
         second = type("Second", (FakeServer,), {"listed": [], "seen": [], "redirects_to": None})
-        other = ThreadingHTTPServer(("127.0.0.1", 0), second)
+        other = Server(("127.0.0.1", 0), second)
         threading.Thread(target=other.serve_forever, daemon=True).start()
         self.addCleanup(other.server_close)
         self.addCleanup(other.shutdown)

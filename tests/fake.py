@@ -7,10 +7,11 @@ import tempfile
 import threading
 import unittest
 import unittest.mock
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from localbench import awake, cli
+from localbench.sandboxes.inside import Server  # a local server that does not ask the system for its own name
 
 
 class FakeServer(BaseHTTPRequestHandler):
@@ -88,7 +89,7 @@ class ServerTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeServer)
+        cls.server = Server(("127.0.0.1", 0), FakeServer)
         cls.url = f"http://127.0.0.1:{cls.server.server_address[1]}"
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
 

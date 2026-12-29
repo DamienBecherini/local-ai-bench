@@ -15,6 +15,7 @@ import os
 import queue
 import struct
 import sys
+import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -83,8 +84,16 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = relay
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        """As HTTPServer does, without asking the system for the name of the address: nobody reads that name, and
+        on some systems the answer takes half a minute."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
     threading.Thread(target=receive, daemon=True).start()
-    server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+    server = Server(("127.0.0.1", int(sys.argv[1])), Handler)
     send(HEAD, 0, b"ready")  # the bench waits for this before it lets anything start
     server.serve_forever()

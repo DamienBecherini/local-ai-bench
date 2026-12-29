@@ -448,8 +448,11 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 - `office` mesure un modèle avec son outil d'agent : le même modèle piloté par un autre outil, ou par
   une autre version d'OpenCode, ne travaille pas de la même façon. J'ai essayé un seul outil,
   OpenCode 1.19.6, avec Docker dans WSL et le banc sous Windows ou dans WSL. Avec Podman 4.9 sans
-  root, dans WSL : les tests du bac à sable et quatre tâches, pas un passage entier. Docker Desktop
-  et macOS : pas essayés.
+  root, dans WSL : les tests du bac à sable et quatre tâches, pas un passage entier. Avec Docker
+  Desktop 4.37 sous Windows 11 : l'image construite par lui, les tests du bac à sable et un passage
+  entier (22 tâches réussies sur 24) ; il a tenu environ 5 Go de mémoire pendant le passage, et mon
+  ordinateur de 32 Go a eu 2 Go de libres au plus bas, modèle chargé et d'autres programmes ouverts.
+  macOS : pas essayé.
 - `office` vérifie par programme ce qui peut l'être : les bonnes valeurs dans le bon fichier, rien
   d'abîmé. Elle ne voit pas si une lettre se lit bien ni si une page web est belle. Les demandes et
   les fichiers sont en français. Vingt-quatre tâches font un petit échantillon, et une tâche réussie

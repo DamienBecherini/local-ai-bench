@@ -419,7 +419,10 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 - `office` measures a model together with its agent tool: the same model driven by another tool, or
   by another version of OpenCode, does not work the same way. I tried one tool, OpenCode 1.19.6, with
   Docker inside WSL and the bench on Windows or in WSL. With Podman 4.9 without root, inside WSL: the
-  tests of the sandbox and four tasks, not a whole run. Docker Desktop and macOS: not tried.
+  tests of the sandbox and four tasks, not a whole run. With Docker Desktop 4.37 on Windows 11: the
+  image built by it, the tests of the sandbox and one whole run (22 of 24 tasks done); it held about
+  5 GB of memory during the run, and my 32 GB computer had 2 GB free at the lowest, with the model
+  loaded and other programs open. macOS: not tried.
 - `office` checks by program what can be: the right values in the right file, nothing damaged. It
   does not see whether a letter reads well or a web page looks good. The requests and the files are in
   French. Twenty-four tasks are a small sample, and a task done once can fail the next time: `--runs 3`

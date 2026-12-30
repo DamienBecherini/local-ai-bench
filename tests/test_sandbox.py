@@ -176,6 +176,17 @@ class APipeThatGivesLittle(unittest.TestCase):
         self.assertEqual(order, ["kill", "close in", "close out", "wait"])
 
 
+class GivingUpOnAProgram(unittest.TestCase):
+    def test_it_is_stopped_before_its_time_when_asked(self):
+        """What the detection of a frozen agent tool (localbench/silence.py) uses, whatever the sandbox."""
+        waits, started = [sys.executable, "-c", "import time; print('started', flush=True); time.sleep(60)"], time.perf_counter()
+        code, printed, _, _ = docker.bounded(waits, seconds=60, given_up=lambda: time.perf_counter() - started > 1.5)
+        self.assertEqual((code, printed.strip()), (None, b"started"))
+        self.assertLess(time.perf_counter() - started, 20)
+        code, printed, _, _ = docker.bounded([sys.executable, "-c", "print('done')"], seconds=60, given_up=lambda: False)
+        self.assertEqual((code, printed.strip()), (0, b"done"))
+
+
 class Files(unittest.TestCase):
     def test_files_go_in_and_come_out_as_archives_read_in_memory(self):
         files = {"notes.txt": "début\n".encode(), "folder/table.csv": b"a;b\n1;2\n"}

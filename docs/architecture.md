@@ -29,6 +29,7 @@ localbench/
   sandboxes/inside.py        the small server copied into a sandbox: its only way out
   sandboxes/taskkill.py      copied into the Windows sandbox: stops a program without WMI, which is refused there
   door.py                    the other end of that way out, held by the bench
+  silence.py                 tells an agent tool that froze from a model that is slow
   agents/opencode.py         adapter: OpenCode
   trials/speed.py            a trial: what is sent, what is measured, how it is told
   trials/vision.py
@@ -72,7 +73,9 @@ sandboxes do not protect the same way.
 **Agent tool**: the program that lets the model read, write and run commands until it says it is done
 (OpenCode, for instance). `work(box, prompt, model_url, model, seconds)` types one request to the tool
 inside a sandbox and returns its last message, how many times it asked the model and whether it ended
-in time.
+in time. `patience(answer)` says how long the tool can stay without asking the model anything after an
+answer: past that, the tool or the sandbox is frozen (`silence.py`). The task is stopped, marked `frozen`
+in the result, and counted neither as done nor as failed.
 
 **Judge**: a model that grades what a program cannot check. The port is written, no adapter yet, and
 no trial uses it: everything the trials report is checked or computed by program, which is free,

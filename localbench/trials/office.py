@@ -18,6 +18,7 @@ from pathlib import Path
 
 from .. import tasks
 from ..ports import AgentTool, Candidate, Sandbox, SettingsError
+from ..silence import Silence
 from ..tasks.tools import OFFERS, Work
 from ..words import duration, printable, said
 
@@ -68,6 +69,13 @@ class CheckBox:
             self.box.close()
 
 
+def frozen(task: tasks.Task, outcome, seconds: float) -> dict:
+    """The result of a task the agent tool or the sandbox did not carry to its end. It is kept, to be told, and counted
+    nowhere: it says nothing of the model. `done` is false for whoever reads the file without knowing `frozen`."""
+    return {"id": task.id, "level": task.level, "done": False, "frozen": True, "criteria": [], "seconds": seconds, "turns": outcome.turns,
+            "tools": outcome.tools, "tokens_written": outcome.tokens_written, "tokens_read": outcome.tokens_read}
+
+
 def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: AgentTool, settings: dict, model: str,
             keep=lambda trace: None) -> tuple[dict, list]:
     """Gives one task once. Returns the result and the criteria with their details (shown, not saved).
@@ -81,15 +89,17 @@ def attempt(task: tasks.Task, candidate: Candidate, sandbox: Sandbox, agent: Age
             trouble.append(error)
             raise
 
-    box = sandbox.open()
+    box, silence = sandbox.open(), Silence(agent.patience)
     try:
         box.put(task.files)
         started, thought = time.perf_counter(), candidate.thought()
-        outcome = agent.work(box, task.prompt, box.door(answer), model, settings["seconds"])
+        outcome = agent.work(box, task.prompt, box.door(silence.through(answer)), model, settings["seconds"], silence.too_long)
         seconds = round(time.perf_counter() - started, 1)
         keep(outcome.trace)
         if trouble:
             raise trouble[0]
+        if silence.frozen and not outcome.finished:  # before what the tool says of itself: it was stopped
+            return frozen(task, outcome, seconds), []
         if outcome.problem:
             raise OSError(outcome.problem)
         try:
@@ -160,6 +170,9 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
                 result, criteria = attempt(task, candidate, sandbox, agent, settings, model, keeper(f"{task.id}-{turn}"))
                 result["run"] = turn
                 results.append(result)
+                if result.get("frozen"):
+                    say(words["office_frozen"].format(name=task.id, time=duration(result["seconds"], words)))
+                    continue
                 say(words["office_progress"].format(name=task.id, verdict=words["office_done" if result["done"] else "office_not_done"],
                                                     time=duration(result["seconds"], words), turns=result["turns"]))
                 for name, passed, detail in criteria:
@@ -174,17 +187,21 @@ def run(candidate: Candidate, settings: dict, words: dict, say, sandbox: Sandbox
     return {"settings": {"data": data["id"], "thinking": settings["thinking"], "runs": settings["runs"], "seconds": settings["seconds"],
                          "tasks": [task.id for task in chosen], "skipped": [task.id for task in skipped]},
             "sandbox": {**sandbox.describe(), **{need: found or "none" for need, found in offered.items()}}, "agent": agent.describe(),
-            "results": results, "complete": len(results) == planned, "problem": problem}
+            "results": results, "complete": len(results) == planned and not any(result.get("frozen") for result in results), "problem": problem}
 
 
 # ---------------------------------------------------------------------------------------------------
 # The result, in words.
 
 def summary(document: dict) -> dict:
-    """Per task: how many times it was given and done, the median time, and the criteria that failed."""
+    """Per task: how many times it was given and done, the times, the criteria that failed, and how many times the
+    agent tool froze (not counted as given)."""
     out: dict = {}
     for result in document["results"]:
-        mine = out.setdefault(result["id"], {"given": 0, "done": 0, "seconds": [], "failed": {}})
+        mine = out.setdefault(result["id"], {"given": 0, "done": 0, "seconds": [], "failed": {}, "frozen": 0})
+        if result.get("frozen"):
+            mine["frozen"] += 1
+            continue
         mine["given"] += 1
         mine["done"] += result["done"]
         mine["seconds"].append(result["seconds"])
@@ -197,8 +214,10 @@ def summary(document: dict) -> dict:
 def lines(document: dict, words: dict) -> list[str]:
     total = summary(document)
     given = sum(task["given"] for task in total.values())
-    out = [words["office_line"].format(done=sum(task["done"] for task in total.values()), given=given, tasks=len(total),
-                                       time=duration(statistics.median(result["seconds"] for result in document["results"]), words),
+    times = [seconds for task in total.values() for seconds in task["seconds"]]
+    out = [words["office_line"].format(done=sum(task["done"] for task in total.values()), given=given,
+                                       tasks=sum(task["given"] > 0 for task in total.values()),
+                                       time=duration(statistics.median(times), words) if times else "-",
                                        agent=document.get("agent", {}).get("adapter", "?"),
                                        sandbox=document.get("sandbox", {}).get("tool") or document.get("sandbox", {}).get("adapter", "?"))]
     seen = [result["thinking_seen"] for result in document["results"] if "thinking_seen" in result]
@@ -207,6 +226,9 @@ def lines(document: dict, words: dict) -> list[str]:
             level=document["settings"]["thinking"], characters=round(statistics.median(seen)), none=seen.count(0), given=len(seen)))
     if document["settings"].get("skipped"):
         out.append(words["office_skipped_line"].format(names=", ".join(document["settings"]["skipped"])))
+    stuck = [name if task["frozen"] == 1 else f"{name} ({task['frozen']})" for name, task in total.items() if task["frozen"]]
+    if stuck:
+        out.append(words["office_frozen_line"].format(names=", ".join(stuck)))
     for name, task in total.items():
         if task["failed"]:
             failed = [said(criterion, words) if task["given"] == 1 else f"{said(criterion, words)} ({count}/{task['given']})"
@@ -220,10 +242,10 @@ def table(document: dict, reference: dict | None, words: dict) -> list[str]:
     mine, theirs = summary(document), summary(reference) if reference else {}
     theirs = {name: task for name, task in theirs.items() if name in mine}  # compare what both were given
     columns = [words["col_task"], words["col_done"], words["col_time"]] + ([words["col_ref"].format(name=words["col_done"])] if theirs else [])
-    cell = lambda task: f"{task['done']} / {task['given']}"  # noqa: E731
+    cell = lambda task: f"{task['done']} / {task['given']}" if task["given"] else words["office_frozen_cell"]  # noqa: E731
     out = ["| " + " | ".join(columns) + " |", "|---|" + "---:|" * (len(columns) - 1)]
     for name, task in mine.items():
-        row = [name, cell(task), duration(statistics.median(task["seconds"]), words)]
+        row = [name, cell(task), duration(statistics.median(task["seconds"]), words) if task["seconds"] else ""]
         out.append("| " + " | ".join(row + ([cell(theirs[name]) if name in theirs else ""] if theirs else [])) + " |")
     for name in document["settings"].get("skipped", []):
         out.append("| " + " | ".join([name, words["office_skipped_cell"], ""] + ([""] if theirs else [])) + " |")

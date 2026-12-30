@@ -1,6 +1,7 @@
 """Fakes for the office trial: a sandbox that is a dictionary, an agent that does what it is told, and
 what a careful person would leave for each task of the set fr-1."""
 import json
+import time
 
 from localbench.ports import Outcome
 from localbench.tasks import fr_1
@@ -19,7 +20,7 @@ class FakeBox:
     def files(self):
         return dict(self.work)
 
-    def run(self, command, seconds, environment=None):
+    def run(self, command, seconds, environment=None, given_up=None):
         self.sandbox.commands.append((list(command), seconds, environment))
         return self.sandbox.runs(self, command)
 
@@ -68,15 +69,22 @@ class FakeAgent:
     """Asks the model once through the door, as a real tool would, then does `does(prompt, box)`: it
     changes the files of the box and returns its last message."""
 
-    def __init__(self, does, finished=True, problem=""):
-        self.does, self.finished, self.problem = does, finished, problem
+    def __init__(self, does, finished=True, problem="", freezes=()):
+        self.does, self.finished, self.problem, self.freezes = does, finished, problem, freezes
+
+    def patience(self, answer):
+        return 0.05
 
     def describe(self):
         return {"adapter": "fake", "version": "1"}
 
-    def work(self, box, prompt, model_url, model, seconds):
+    def work(self, box, prompt, model_url, model, seconds, given_up=None):
         question = {"model": model, "max_tokens": 5, "messages": [{"role": "user", "content": prompt}]}
         b"".join(box.answer("POST", "/v1/chat/completions", "application/json", json.dumps(question).encode())[2])
+        if any(start in prompt for start in self.freezes):
+            while not given_up():
+                time.sleep(0.01)
+            return Outcome(finished=False, problem="stopped before it said anything", trace="nothing more\n")
         return Outcome(reply=self.does(prompt, box) or "", finished=self.finished, turns=3, tools=2, tokens_written=40,
                        tokens_read=900, problem=self.problem, trace=f"what the fake tool printed for: {prompt[:20]}\n")
 

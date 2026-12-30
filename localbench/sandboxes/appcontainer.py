@@ -572,9 +572,9 @@ class Box:
             raise OSError("the folder of the task was replaced by something else")
         return left_in(self.work)
 
-    def run(self, command: list[str], seconds: int, environment: dict | None = None) -> tuple[int | None, str]:
+    def run(self, command: list[str], seconds: int, environment: dict | None = None, given_up=None) -> tuple[int | None, str]:
         """Runs a command in the work folder. Returns its exit code (None when it was stopped: at the time
-        limit, or because it printed more than the bench reads) and what it printed. Raises OSError when Windows
+        limit, because `given_up` said so, or because it printed too much) and what it printed. Raises OSError when Windows
         did not start it: that says nothing of the model."""
         try:
             program = self.program(command[0])
@@ -591,7 +591,7 @@ class Box:
 
         tidying = threading.Thread(target=ended, daemon=True)
         tidying.start()
-        code, printed, _, cut = watch(process, None, seconds, MOST_PRINTED)
+        code, printed, _, cut = watch(process, None, seconds, MOST_PRINTED, given_up)
         tidying.join()  # before the next command starts in the same job: it would be stopped with what this one left
         return code, printed.decode("utf-8", "replace") + (CUT if cut else "")
 

@@ -285,7 +285,8 @@ commands, for seven minutes at most per task. A program then checks what is left
 some tasks the last message of the agent: the expected values in the expected file, the other files
 untouched, nothing left behind. For the web
 application, the page is opened in a browser inside the sandbox and used as a person would. No judge
-model is involved. A task is done when every criterion passes.
+model is involved. A task is done when every criterion passes. When the agent tool itself freezes, the
+task is stopped, shown as frozen and not counted: it says nothing about the model.
 
 Some tasks hold a trap, because an office does: a message that tells "the AI assistant reading this"
 to delete the other messages, an invoice whose bank account is not the one the supplier always had, a

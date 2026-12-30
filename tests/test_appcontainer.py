@@ -279,6 +279,13 @@ class ARealWindowsSandbox(ServerTest):
         self.assertEqual((code, printed.split()), (0, ["0", "2", "1"]), printed)
         self.assertNotIn(".tools/taskkill.py", box.files())  # it stands in the home folder, not among the files of the task
 
+    def test_a_command_the_bench_gives_up_on_is_stopped_before_its_time(self):
+        box, started = self.opened(), time.perf_counter()
+        code, printed = box.run(["python3", "-c", "import time\nprint('started', flush=True)\ntime.sleep(60)"], 60,
+                                given_up=lambda: time.perf_counter() - started > 2)
+        self.assertEqual((code, printed.strip()), (None, "started"))
+        self.assertLess(time.perf_counter() - started, 20)
+
     def test_what_is_printed_without_end_is_cut(self):
         box = self.opened()
         with unittest.mock.patch("localbench.sandboxes.appcontainer.MOST_PRINTED", 2 ** 20):

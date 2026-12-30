@@ -6,6 +6,7 @@ and waits a bounded time; past either, the program is stopped. This file is no a
 from __future__ import annotations
 
 import threading
+from typing import Callable
 
 MOST_PRINTED = 20 * 2 ** 20  # what an agent tool prints for one task is a few hundred kilobytes
 MOST_BYTES_OUT = 200 * 2 ** 20  # what a task leaves is small; the bench stops reading the files past this
@@ -13,10 +14,11 @@ MOST_ERRORS = 64 * 2 ** 10
 CUT = "\n[the bench stopped reading: too much was printed]\n"
 
 
-def watch(process, given: bytes | None = None, seconds: float = 120, most: int = MOST_PRINTED) -> tuple[int | None, bytes, bytes, bool]:
+def watch(process, given: bytes | None = None, seconds: float = 120, most: int = MOST_PRINTED,
+          given_up: Callable[[], bool] | None = None) -> tuple[int | None, bytes, bytes, bool]:
     """Reads a started program to its end. `process` is a subprocess.Popen or looks like one: stdout, stdin
-    and stderr (None when not piped), kill(), poll(), wait(), returncode. Returns its exit code (None when the
-    bench stopped it), what it printed (`most` bytes at most), its errors, and whether what it printed was cut."""
+    and stderr (None when not piped), kill(), poll(), wait(), returncode. `given_up`, asked every second: True
+    stops the program before its time. Returns its exit code (None when the bench stopped it), what it printed (`most` bytes at most), its errors, and whether what it printed was cut."""
     stopped, errors = threading.Event(), bytearray()
 
     def stop() -> None:
@@ -34,8 +36,15 @@ def watch(process, given: bytes | None = None, seconds: float = 120, most: int =
         while piece := process.stderr.read(65536):
             errors.extend(piece[:max(0, MOST_ERRORS - len(errors))])  # the rest is read and dropped
 
-    late = threading.Timer(seconds, stop)
+    def look() -> None:
+        while not over.wait(1):
+            if given_up():
+                return stop()
+
+    late, over = threading.Timer(seconds, stop), threading.Event()
     late.start()
+    if given_up:
+        threading.Thread(target=look, daemon=True).start()
     helpers = [threading.Thread(target=work, daemon=True)
                for work, wanted in ((feed, given is not None and process.stdin is not None), (listen, process.stderr is not None)) if wanted]
     for helper in helpers:
@@ -54,6 +63,7 @@ def watch(process, given: bytes | None = None, seconds: float = 120, most: int =
             process.kill()
         process.wait()  # a program that closed what it prints and goes on is still under the time limit
         late.cancel()
+        over.set()
         for helper in helpers:
             helper.join(5)
         for pipe in (process.stdin, process.stdout, process.stderr):

@@ -73,14 +73,14 @@ def unpack(data: bytes) -> dict[str, bytes]:
 
 
 def bounded(command: list[str], given: bytes | None = None, seconds: float = 120, most: int | None = None,
-            together: bool = False) -> tuple[int | None, bytes, bytes, bool]:
+            together: bool = False, given_up=None) -> tuple[int | None, bytes, bytes, bool]:
     """Runs a program of this computer that speaks for the sandbox, and never keeps more than `most` bytes of
-    what it prints: past that, or past `seconds`, the program is stopped. Returns its exit code (None when it
+    what it prints: past that, past `seconds`, or when `given_up` says so, the program is stopped. Returns its exit code (None when it
     was stopped), what it printed, its errors (with what it printed when `together`), and whether it was cut."""
     most = MOST_PRINTED if most is None else most
     process = subprocess.Popen(command, stdin=subprocess.PIPE if given is not None else subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT if together else subprocess.PIPE)
-    return watch(process, given, seconds, most)
+    return watch(process, given, seconds, most, given_up)
 
 
 class Container:
@@ -139,11 +139,12 @@ class Container:
             raise OSError("the files of the sandbox could not be read")
         return unpack(printed)
 
-    def run(self, command: list[str], seconds: int, environment: dict | None = None) -> tuple[int | None, str]:
+    def run(self, command: list[str], seconds: int, environment: dict | None = None, given_up=None) -> tuple[int | None, str]:
         """Runs a command in the work folder. Returns its exit code (None when it was stopped: at the time
-        limit, or because it printed more than the bench reads) and what it printed."""
+        limit, because it printed more than the bench reads, or because `given_up` said so: the command then goes on
+        in the container, until the box is closed) and what it printed."""
         words = self.inside("timeout", "-s", "KILL", str(seconds), *command, environment=environment)
-        code, printed, _, cut = bounded(self.tool + words, seconds=seconds + 30, together=True)
+        code, printed, _, cut = bounded(self.tool + words, seconds=seconds + 30, together=True, given_up=given_up)
         return (None if code == 137 else code), printed.decode("utf-8", "replace") + (CUT if cut else "")
 
     def door(self, answer: Answer) -> str:

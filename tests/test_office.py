@@ -16,6 +16,7 @@ from localbench import cli, tasks, words
 from localbench.agents import opencode
 from localbench.candidates import openai
 from localbench.tasks import fr_1
+from localbench.silence import Silence
 from localbench.tasks.tools import Work
 from localbench.trials import office
 from tests.fake import FakeServer, ServerTest
@@ -191,6 +192,25 @@ class TheTrial(ServerTest):
         _, out, _, folder = self.office(careful, "--only", "find-fact", "--seconds", "5", finished=False)
         self.assertIn("  failed: finished in time: stopped at 5 s", out)
         self.assertFalse(self.result(folder)["results"][0]["done"])
+
+    def test_a_frozen_agent_tool_is_told_and_counted_nowhere(self):
+        """Seen on 30 December 2026: a program of the sandbox waited for ever, and the model was said to have failed."""
+        prompt = next(task.prompt for task in tasks.load("fr-1")[1] if task.id == "sort-files")
+        code, out, _, folder = self.office(careful, "--only", "sort-files,find-fact", freezes=[prompt])
+        self.assertEqual(code, 1)  # something is left to do
+        self.assertIn("sort-files: FROZEN, stopped after", out)
+        self.assertIn("1 of 1 office tasks done (1 different tasks)", out)
+        self.assertIn("Not counted, the agent tool or the sandbox froze: sort-files", out)
+        doc = self.result(folder)
+        self.assertEqual([(result["id"], result.get("frozen", False), result["done"]) for result in doc["results"]],
+                         [("sort-files", True, False), ("find-fact", False, True)])
+        self.assertFalse(doc["complete"])
+        table = "\n".join(office.table(doc, doc, words.load("en")))
+        self.assertIn("| sort-files | frozen |  | frozen |", table)
+        self.assertIn("**1 / 1**", table)
+        self.assertTrue(all(box.closed for box in self.sandbox.boxes))
+        _, out, _, _ = self.office(careful, "--only", "sort-files", freezes=[prompt])  # nothing else: still told, no crash
+        self.assertIn("0 of 0 office tasks done", out)
 
     def test_the_way_to_think_is_added_outside_the_sandbox(self):
         self.office(careful, "--only", "find-fact", "--thinking", "off")
@@ -464,7 +484,70 @@ class ChecksThatAModelCannotStallNorFool(unittest.TestCase):
         self.assertEqual(tools.text(b"\xff\xfea\x00b"), "a\ufffd")  # UTF-16 cut in the middle of a letter
 
 
+class TheSilenceOfAnAgentTool(unittest.TestCase):
+    def setUp(self):
+        self.now = 0.0
+        self.silence = Silence(lambda answer: 150 if b"command" in answer else 10, lambda: self.now)
+
+    def ask(self, *pieces):
+        answer = self.silence.through(lambda method, path, kind, body: (200, "text/event-stream", iter(pieces)))
+        return answer("POST", "/v1/chat/completions", "application/json", b"{}")[2]
+
+    def after(self, seconds):
+        self.now += seconds
+        return self.silence.too_long()
+
+    def test_nothing_is_frozen_before_the_first_answer(self):
+        self.assertFalse(self.after(10_000))
+
+    def test_a_model_that_thinks_for_long_is_waited_for(self):
+        answer = self.ask(b"thinking", b"more")
+        self.assertEqual(next(answer), b"thinking")
+        self.assertFalse(self.after(3_000))
+        self.assertEqual(b"".join(answer), b"more")
+        self.assertFalse(self.after(9))
+        self.assertTrue(self.after(2))
+
+    def test_a_command_has_the_time_the_tool_gives_it(self):
+        b"".join(self.ask(b"a comm", b"and"))
+        self.assertFalse(self.after(149))
+        b"".join(self.ask(b"a short answer"))  # a second question does not shorten the wait of the first
+        self.assertFalse(self.after(0.5))
+        self.assertTrue(self.after(10))
+
+    def test_a_model_that_cannot_be_asked_is_not_waited_for_for_ever(self):
+        def broken(*_):
+            raise OSError("no server")
+        with self.assertRaises(OSError):
+            self.silence.through(broken)("POST", "/", "", b"")
+        self.assertTrue(self.after(11))
+
+
 class TheOpenCodeAdapter(unittest.TestCase):
+    def answer(self, *calls):
+        """What a server streams when the model calls tools: the arguments come in pieces."""
+        deltas = [{"tool_calls": [{"index": index, "function": {"name": "bash", "arguments": part}}]}
+                  for index, call in enumerate(calls) for part in (call[:9], call[9:])]
+        return b"".join(b"data: " + json.dumps({"choices": [{"index": 0, "delta": delta}]}).encode() + b"\n\n" for delta in deltas) + b"data: [DONE]\n\n"
+
+    def test_how_long_it_can_be_silent(self):
+        patience = opencode.create({}).patience
+        usual = opencode.COMMAND_SECONDS + opencode.LATE_SECONDS
+        self.assertEqual(patience(b""), usual)
+        self.assertEqual(patience(self.answer('{"command": "x"}')), usual)
+        self.assertEqual(patience(self.answer('{"command": "x", "timeout": 2000}')), usual)  # shorter: not believed
+        self.assertEqual(patience(self.answer('{"command": "x", "timeout": 300000}')), 330)
+        self.assertEqual(patience(self.answer('{"command": "x", "timeout": 300000}', '{"command": "y"}')), 450)
+        whole = {"choices": [{"message": {"tool_calls": [{"function": {"arguments": '{"timeout": 200000}'}}]}}]}
+        self.assertEqual(patience(json.dumps(whole).encode()), 230)
+
+    def test_what_a_model_writes_in_a_call_never_breaks_the_wait(self):
+        usual = opencode.COMMAND_SECONDS + opencode.LATE_SECONDS
+        for call in ('{"timeout": "long"}', '{"timeout": true}', '{"timeout": NaN}', '{"timeout": -5}', '{"timeout": 1' + "0" * 400 + "}", "[1]", "not json", "[" * 100_000):
+            self.assertEqual(opencode.create({}).patience(self.answer(call)), usual, call[:40])
+        for answer in (b"data: 5", b"[]", b'{"choices": {"a": 1}}', b'{"choices": [{"delta": {"tool_calls": [{"function": 5}]}}]}', b"\xff\xfe"):
+            self.assertEqual(opencode.create({}).patience(answer), usual, answer)
+
     def test_events_written_by_the_model_never_break_the_reading(self):
         """The model can make the tool print anything, events included: seen in the review, each of these stopped the trial."""
         hostile = "\n".join([

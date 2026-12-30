@@ -31,6 +31,7 @@ localbench/
   sandboxes/inside.py        le petit serveur copié dans un bac à sable : sa seule sortie
   sandboxes/taskkill.py      copié dans le bac à sable de Windows : arrête un programme sans WMI, qui y est refusé
   door.py                    l'autre bout de cette sortie, tenu par le banc
+  silence.py                 distingue un outil d'agent figé d'un modèle lent
   agents/opencode.py         adaptateur : OpenCode
   trials/speed.py            une épreuve : ce qui est envoyé, ce qui est mesuré, comment c'est dit
   trials/vision.py
@@ -77,7 +78,10 @@ sable garantit, et va dans le résultat : deux bacs à sable ne protègent pas d
 **Outil d'agent** (`AgentTool`) : le programme qui laisse le modèle lire, écrire et lancer des
 commandes jusqu'à ce qu'il dise avoir fini (OpenCode, par exemple). `work(box, prompt, model_url,
 model, seconds)` tape une demande à l'outil dans un bac à sable et rend son dernier message, le nombre
-de fois où il a interrogé le modèle, et s'il a fini à temps.
+de fois où il a interrogé le modèle, et s'il a fini à temps. `patience(answer)` dit combien de temps
+l'outil peut rester sans rien demander au modèle après une réponse : au-delà, l'outil ou le bac à sable
+est figé (`silence.py`). La tâche est arrêtée, marquée `frozen` dans le résultat, et ne compte ni comme
+réussie ni comme ratée.
 
 **Juge** (`Judge`) : un modèle qui note ce qu'un programme ne peut pas vérifier. Le port est écrit,
 aucun adaptateur encore, et aucune épreuve ne s'en sert : tout ce que donnent les épreuves est vérifié

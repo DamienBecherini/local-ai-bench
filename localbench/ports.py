@@ -10,7 +10,7 @@ Each adapter module exposes one function: create(settings: dict) -> the object d
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterator, Protocol
+from typing import Callable, Iterator, Protocol
 
 
 class Refused(Exception):
@@ -94,8 +94,10 @@ class Workspace(Protocol):
     def files(self) -> dict[str, bytes]:
         """What the work folder holds now. Read into memory: what comes out of a sandbox is never run."""
 
-    def run(self, command: list[str], seconds: int, environment: dict | None = None) -> tuple[int | None, str]:
-        """Runs a command in the work folder. Exit code (None when stopped at the time limit), and what it printed."""
+    def run(self, command: list[str], seconds: int, environment: dict | None = None,
+            given_up: Callable[[], bool] | None = None) -> tuple[int | None, str]:
+        """Runs a command in the work folder. Exit code (None when stopped at the time limit, or before it because
+        `given_up`, asked every second, said so), and what it printed."""
 
     def door(self, answer) -> str:
         """Opens the one way out and returns its address as seen from inside. Each request that comes
@@ -145,9 +147,15 @@ class AgentTool(Protocol):
     def describe(self) -> dict:
         """What goes into the result: adapter, version when known, settings that change what the model does."""
 
-    def work(self, box: Workspace, prompt: str, model_url: str, model: str, seconds: int) -> Outcome:
+    def work(self, box: Workspace, prompt: str, model_url: str, model: str, seconds: int,
+             given_up: Callable[[], bool] | None = None) -> Outcome:
         """Types `prompt` to the tool in the work folder of `box`, with the model reached at `model_url`
-        (the door of the sandbox), and waits for the end or for the time limit."""
+        (the door of the sandbox), and waits for the end or for the time limit. `given_up` goes to box.run()."""
+
+    def patience(self, answer: bytes) -> float:
+        """How many seconds the tool can stay without asking the model anything, after this answer of the model (as
+        the server sent it): the time limit the tool puts on the commands the answer asks for, and a margin. Past
+        it, the tool is frozen (localbench/silence.py). When in doubt, more: a breakdown is not a failure."""
 
 
 class Judge(Protocol):

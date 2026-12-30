@@ -27,6 +27,7 @@ localbench/
   sandboxes/appcontainer.py  adapter: the AppContainer of Windows, for a computer without a container tool;
                              its head says what it guarantees and what it does not
   sandboxes/inside.py        the small server copied into a sandbox: its only way out
+  sandboxes/taskkill.py      copied into the Windows sandbox: stops a program without WMI, which is refused there
   door.py                    the other end of that way out, held by the bench
   agents/opencode.py         adapter: OpenCode
   trials/speed.py            a trial: what is sent, what is measured, how it is told

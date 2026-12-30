@@ -16,7 +16,7 @@ import unittest.mock
 from pathlib import Path
 
 from localbench.candidates import openai
-from localbench.sandboxes import appcontainer
+from localbench.sandboxes import appcontainer, taskkill
 from localbench.sandboxes.reading import watch
 from tests.fake import ServerTest
 
@@ -184,6 +184,39 @@ class ElsewhereThanWindows(unittest.TestCase):
 
 
 @unittest.skipUnless(BUILT, "Windows, and the sandbox built: python -m localbench.sandboxes.appcontainer")
+class StoppingAProgram(unittest.TestCase):
+    """What replaces the taskkill of Windows in the sandbox (localbench/sandboxes/taskkill.py)."""
+
+    def test_what_opencode_asks_is_understood(self):
+        self.assertEqual(taskkill.understood(["/pid", "5104", "/T", "/F"]), ([5104], [], True))
+        self.assertEqual(taskkill.understood(["-F", "-IM", "Node.exe"]), ([], ["node.exe"], False))
+        for words in ([], ["/F"], ["/pid"], ["/pid", "x"], ["/pid", "1", "/S", "server"]):
+            self.assertIsNone(taskkill.understood(words), words)
+
+    def test_the_family_of_a_program(self):
+        programs = {10: (1, "a"), 11: (10, "b"), 12: (11, "c"), 13: (10, "older"), 20: (1, "other"), 0: (0, "idle")}
+        ages = {10: 100, 11: 110, 12: 120, 13: 50}  # 13 had for parent an earlier program of the same number
+        self.assertEqual(taskkill.with_what_it_started(10, programs, ages.get), [10, 11, 12])
+        self.assertEqual(taskkill.with_what_it_started(0, programs), [0])  # its own parent: no endless loop
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_a_program_is_stopped_with_what_it_started_and_no_other(self):
+        waits = [sys.executable, "-c", "import time; time.sleep(60)"]
+        starts = [sys.executable, "-c", "import subprocess, sys, time\n"
+                  "print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']).pid, flush=True)\ntime.sleep(60)"]
+        other, parent = subprocess.Popen(waits), subprocess.Popen(starts, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: (other.kill(), other.wait(), parent.kill(), parent.wait(), parent.stdout.close()))
+        child = int(parent.stdout.readline())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(taskkill.main(["/pid", str(parent.pid), "/T", "/F"]), 0)
+        self.assertIn(f"PID {child} ", out.getvalue())
+        self.assertIsNotNone(parent.wait(10))
+        self.assertIsNone(other.poll())
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(taskkill.main(["/F", "/IM", "no-program-has-this-name.exe"]), 128)
+
+
 class ARealWindowsSandbox(ServerTest):
     PROBE = ("import os, socket, sys, urllib.request\n"
              "direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))\n"
@@ -234,6 +267,17 @@ class ARealWindowsSandbox(ServerTest):
         code, printed = box.run(["python3", "leaves.py"], 60)  # what a command leaves running does not hold the bench
         self.assertEqual((code, printed.strip()), (0, "left one"))
         self.assertLess(time.perf_counter() - started, 30)
+
+    def test_a_command_is_stopped_from_inside_the_way_opencode_does_it(self):
+        """The taskkill of Windows waits for ever here: WMI is refused to it."""
+        box = self.opened()
+        box.put({"stops.py": b"import os, subprocess, sys\n"
+                             b"long = subprocess.Popen([os.environ['ComSpec'], '/d', '/c', sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+                             b"asked = subprocess.run([os.environ['ComSpec'], '/d', '/s', '/c', f'taskkill /pid {long.pid} /T /F'], capture_output=True, text=True, timeout=20)\n"
+                             b"print(asked.returncode, asked.stdout.count('SUCCESS'), long.wait(10))\n"})
+        code, printed = box.run(["python3", "stops.py"], 60)
+        self.assertEqual((code, printed.split()), (0, ["0", "2", "1"]), printed)
+        self.assertNotIn(".tools/taskkill.py", box.files())  # it stands in the home folder, not among the files of the task
 
     def test_what_is_printed_without_end_is_cut(self):
         box = self.opened()

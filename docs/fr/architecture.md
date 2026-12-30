@@ -29,6 +29,7 @@ localbench/
   sandboxes/appcontainer.py  adaptateur : l'AppContainer de Windows, pour un ordinateur sans outil de
                              conteneurs ; son en-tête dit ce qu'il garantit et ce qu'il ne garantit pas
   sandboxes/inside.py        le petit serveur copié dans un bac à sable : sa seule sortie
+  sandboxes/taskkill.py      copié dans le bac à sable de Windows : arrête un programme sans WMI, qui y est refusé
   door.py                    l'autre bout de cette sortie, tenu par le banc
   agents/opencode.py         adaptateur : OpenCode
   trials/speed.py            une épreuve : ce qui est envoyé, ce qui est mesuré, comment c'est dit

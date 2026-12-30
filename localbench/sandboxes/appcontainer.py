@@ -52,6 +52,8 @@ itself, not on a system of their own. A flaw of Windows is a way out.
       task. Not tried.
     - Windows PowerShell prints one line of warning at each start (it cannot list the other drives), and
       the file commands of cmd (dir, copy, move) are refused. python, node and PowerShell work.
+    - WMI is refused, and some programs of Windows wait for it for ever instead of failing. The bench replaces
+      the one OpenCode calls (taskkill, see taskkill.py); another one stops at the time limit of the command.
 
 The image is a folder, built once from what is installed on the computer (nothing is downloaded): Python,
 Node, OpenCode, and the small Chromium without a window when Playwright installed one (without it, the task
@@ -120,6 +122,8 @@ VARIABLES = (("HKEY_CURRENT_USER", "Environment"), ("HKEY_LOCAL_MACHINE", "SYSTE
 LOOKS_SECRET = re.compile(r"key|token|secret|passw|pwd|credential", re.IGNORECASE)
 PROFILE = "local-ai-bench.sandbox"  # the name Windows knows this sandbox by
 INSIDE = Path(__file__).with_name("inside.py")
+TASKKILL = Path(__file__).with_name("taskkill.py")  # in place of the one of Windows, which waits for ever in an AppContainer
+TOOLS = ".tools"  # in the home folder of a box, first on its path: what replaces a program of Windows
 DESCRIPTION = "image.json"  # in the image: what it was built from
 UNITS = {"k": 2 ** 10, "m": 2 ** 20, "g": 2 ** 30}
 # The programs the bench calls by a name, and where the image keeps them.
@@ -514,6 +518,8 @@ class Box:
             write_rights(self.folder, rights)
             for made in [self.work] + [self.home / part for part in HOME_FOLDERS.values()]:
                 made.mkdir(parents=True, exist_ok=True)
+            self.put({f"{TOOLS}/taskkill.py": TASKKILL.read_bytes(),
+                      f"{TOOLS}/taskkill.cmd": f'@"{sandbox.image / PROGRAMS["python"]}" -I "%~dp0taskkill.py" %*\r\n'.encode("mbcs")}, self.home)
             self.group = job(sandbox.memory, sandbox.settings["processes"])
         except OSError as error:
             self.close()
@@ -524,7 +530,8 @@ class Box:
 
     def environment(self, more: dict | None = None) -> dict:
         windows = os.environ.get("SystemRoot", "C:\\Windows")
-        places = [str(self.sandbox.image / part) for part in ON_THE_PATH] + [f"{windows}\\System32", windows, f"{windows}\\System32\\WindowsPowerShell\\v1.0"]
+        places = [str(self.home / TOOLS)] + [str(self.sandbox.image / part) for part in ON_THE_PATH] \
+            + [f"{windows}\\System32", windows, f"{windows}\\System32\\WindowsPowerShell\\v1.0"]
         return {**{name: os.environ[name] for name in KEPT if name in os.environ},
                 "PATH": ";".join(places), "USERPROFILE": str(self.home), "HOME": str(self.home), "USERNAME": "bench",
                 "PYTHONDONTWRITEBYTECODE": "1", "PSModulePath": f"{windows}\\System32\\WindowsPowerShell\\v1.0\\Modules",

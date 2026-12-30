@@ -41,6 +41,7 @@ localbench/
   timing.py                  une question chronométrée, la même pour tous les adaptateurs
   machine.py                 ce qui est lu sur l'ordinateur, par système
   awake.py                   l'ordinateur tenu éveillé pendant une épreuve, une façon par système
+  watts.py                    la limite de puissance de la carte, lue pendant qu'elle travaille
   config.py                  valeurs par défaut, puis bench.toml, puis la ligne de commande
   results.py                 le fichier de résultat, la même enveloppe pour toutes les épreuves
   report.py                  la page à publier
@@ -159,7 +160,8 @@ La même enveloppe pour toutes les épreuves ; une épreuve où le modèle agit 
 {
  "bench": {"name": "local-ai-bench", "version": "0.2.0", "trial": "vision", "date": "2026-12-28", "time": "11:04"},
  "machine": {"system": "Windows", "system_version": "11 (10.0.26300)", "architecture": "AMD64",
-             "gpu": [{"name": "...", "vram_gb": 8, "vram_used_mb": 6360, "driver": "610.88", "source": "nvidia-smi"}],
+             "gpu": [{"name": "...", "vram_gb": 8, "vram_used_mb": 6360, "driver": "610.88", "source": "nvidia-smi",
+                      "power_limit_w": 50, "power_max_w": 65}],
              "ram_gb": 32, "ram_available_gb": 8.2, "cpu": "...", "cpu_threads": 16, "power": "mains", "python": "3.12.10"},
  "candidate": {"adapter": "openai", "model": "...", "place": "local", "engine": "..."},
  "judge": null,
@@ -171,7 +173,11 @@ La même enveloppe pour toutes les épreuves ; une épreuve où le modèle agit 
 ```
 
 `machine` est lu juste avant le début de l'épreuve : `vram_used_mb` et `ram_available_gb` disent ce
-qui était pris à ce moment-là, modèle compris quand il est déjà chargé. `place` vaut `local` pour une
+qui était pris à ce moment-là, modèle compris quand il est déjà chargé. `power_limit_w`
+fait exception : la limite en vigueur sur une carte NVIDIA est lue pendant l'épreuve (`watts.py`),
+quand la carte travaille, parce qu'un portable en annonce une plus haute au repos. `power_max_w` est la
+plus haute que la carte accepte. Les deux sont absentes quand la carte n'a jamais travaillé, ou quand le
+pilote ne les donne pas. `place` vaut `local` pour une
 adresse sur l'ordinateur lui-même, `remote` sinon ; l'adresse n'est pas écrite.
 
 ## Ce que fait une vérification

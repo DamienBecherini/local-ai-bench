@@ -190,7 +190,9 @@ virtual machine of Docker Desktop went up to 5 GB; I did not measure the two oth
 
 For each context size (2,000, 8,000, 30,000 and 60,000 tokens by default):
 
-1. **The wait before the first word**: the time the model needs to read the context.
+1. **The wait before the first word**: the time the model needs to read the context. The reading speed
+   next to it is the size of the context divided by this wait, first word included: a little under
+   what an engine announces for reading alone ("prefill", "prompt processing").
 2. **The writing speed** after that, in tokens per second.
 3. **Whether the model found a fact** hidden in the middle of the text (an access code). A fast
    answer that missed it is not worth much.
@@ -200,12 +202,12 @@ My reference run: a laptop with an 8 GB graphics card and 32 GB of RAM, Qwen4-35
 Windows 11, 28 December 2026.
 
 ```
-2 112 tokens: first word after 3.6 s, then 92.5 tokens/s, hidden fact found
-8 017 tokens: first word after 4.8 s, then 95.3 tokens/s, hidden fact found
-29 995 tokens: first word after 16.0 s, then 89.2 tokens/s, hidden fact found
-60 092 tokens: first word after 30.5 s, then 87.1 tokens/s, hidden fact found
-100 305 tokens: first word after 52.3 s, then 73.4 tokens/s, hidden fact found
-201 299 tokens: first word after 1 min 46 s, then 67.7 tokens/s, hidden fact found
+2 112 tokens: first word after 3.6 s (read at 587 tokens/s), then 92.5 tokens/s, hidden fact found
+8 017 tokens: first word after 4.8 s (read at 1 670 tokens/s), then 95.3 tokens/s, hidden fact found
+29 995 tokens: first word after 16.0 s (read at 1 875 tokens/s), then 89.2 tokens/s, hidden fact found
+60 092 tokens: first word after 30.5 s (read at 1 970 tokens/s), then 87.1 tokens/s, hidden fact found
+100 305 tokens: first word after 52.3 s (read at 1 918 tokens/s), then 73.4 tokens/s, hidden fact found
+201 299 tokens: first word after 1 min 46 s (read at 1 895 tokens/s), then 67.7 tokens/s, hidden fact found
 ```
 
 On this machine the wait grows steadily, about 50 seconds per 100,000 tokens. What happens with 12, 16
@@ -410,7 +412,8 @@ python bench.py report
 It gathers the most recent result of each trial found in `my-results` into one Markdown page,
 `report-<date>.md`:
 
-- the computer: system and its version, graphics card, its memory and its driver, RAM, processor and
+- the computer: system and its version, graphics card, its memory, its driver and its power limit
+  (NVIDIA only: the same card is slower in a laptop that gives it fewer watts), RAM, processor and
   number of threads, Python version;
 - the model: its name, what serves it (`--engine`), and whether it runs on this computer;
 - for each trial: date, settings, graphics memory in use and RAM free at the start, mains or battery,

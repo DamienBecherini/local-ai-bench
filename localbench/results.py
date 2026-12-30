@@ -47,6 +47,14 @@ def system(machine: dict) -> str:
     return " ".join(part for part in (machine.get("system"), machine.get("system_version")) if part)
 
 
+def power_limit(card: dict, words: dict) -> str:
+    """"card limited to 50 W (65 W at most)", or nothing when it is not known."""
+    limit, most = card.get("power_limit_w"), card.get("power_max_w")
+    if not limit:
+        return ""
+    return words["power_limit"].format(value=limit) + (words["power_most"].format(value=most) if most else "")
+
+
 def state_at_start(machine: dict, words: dict) -> list[str]:
     """What changes from one run to the next on the same computer."""
     parts = []
@@ -69,6 +77,7 @@ def header(doc: dict, words: dict) -> list[str]:
              words["hardware"].format(gpu=cards(machine, words) or words["unknown"], ram=ram,
                                       cpu=machine.get("cpu") or words["unknown"])]
     details = [system(machine)] + [words["driver"].format(value=card["driver"]) for card in machine["gpu"] if card.get("driver")]
+    details += [power_limit(card, words) for card in machine["gpu"]]
     details = [part for part in details + state_at_start(machine, words) if part]
     if details:
         lines.append(words["system"].format(details=" | ".join(details)))

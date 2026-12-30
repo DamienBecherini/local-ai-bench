@@ -39,6 +39,7 @@ localbench/
   timing.py                  one timed question, the same for every adapter
   machine.py                 what is read on the computer, per system
   awake.py                   the computer kept awake during a trial, one way per system
+  watts.py                    the power limit of the card, read while it works
   config.py                  defaults, then bench.toml, then the command line
   results.py                 the result file, the same envelope for every trial
   report.py                  the page to publish
@@ -149,7 +150,8 @@ The same envelope for every trial; a trial where the model acts adds `sandbox` a
 {
  "bench": {"name": "local-ai-bench", "version": "0.2.0", "trial": "vision", "date": "2026-12-28", "time": "11:04"},
  "machine": {"system": "Windows", "system_version": "11 (10.0.26300)", "architecture": "AMD64",
-             "gpu": [{"name": "...", "vram_gb": 8, "vram_used_mb": 6360, "driver": "610.88", "source": "nvidia-smi"}],
+             "gpu": [{"name": "...", "vram_gb": 8, "vram_used_mb": 6360, "driver": "610.88", "source": "nvidia-smi",
+                      "power_limit_w": 50, "power_max_w": 65}],
              "ram_gb": 32, "ram_available_gb": 8.2, "cpu": "...", "cpu_threads": 16, "power": "mains", "python": "3.12.10"},
  "candidate": {"adapter": "openai", "model": "...", "place": "local", "engine": "..."},
  "judge": null,
@@ -161,7 +163,10 @@ The same envelope for every trial; a trial where the model acts adds `sandbox` a
 ```
 
 `machine` is read just before the trial starts: `vram_used_mb` and `ram_available_gb` say what was
-taken at that moment, the model included when it is already loaded. `place` is `local` for an address
+taken at that moment, the model included when it is already loaded. `power_limit_w` is the exception:
+the limit in force on an NVIDIA card is read during the trial (`watts.py`), when the card is working,
+because a laptop announces a higher one at rest. `power_max_w` is the highest the card accepts. Both are
+absent when the card never worked, or when the driver does not give them. `place` is `local` for an address
 on the computer itself, `remote` otherwise; the address is not written.
 
 ## What a check does

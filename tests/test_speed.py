@@ -91,6 +91,7 @@ class SpeedTest(ServerTest):
             self.assertNotIn("answer", result)
             self.assertAlmostEqual(result["prompt_tokens"] / result["target"], 1, delta=0.1)  # calibration works
             self.assertEqual(result["completion_tokens"], 40)
+            self.assertGreater(result["read_tokens_per_s"], 0)
         self.assertEqual(next(folder.glob("speed-*.txt")).read_text(encoding="utf-8").strip(),
                          out.split("Lines to share:")[1].split("Saved:")[0].strip())
 
@@ -136,7 +137,8 @@ class SpeedTest(ServerTest):
 
 
 class LinesToShare(unittest.TestCase):
-    machine = {"system": "Windows", "system_version": "11", "gpu": [{"name": "Some Card", "vram_gb": 8, "vram_used_mb": 310, "driver": "610.88"}],
+    machine = {"system": "Windows", "system_version": "11", "gpu": [{"name": "Some Card", "vram_gb": 8, "vram_used_mb": 310, "driver": "610.88",
+                                                               "power_limit_w": 49, "power_max_w": 65}],
                "ram_gb": 32, "ram_available_gb": 18.5, "cpu": "Some CPU", "power": "battery"}
     result = {"prompt_tokens": 201301, "target": 200000, "first_word_s": 106.4, "total_s": 111.0, "tokens_per_s": 62.7, "fact_found": True}
 
@@ -150,15 +152,24 @@ class LinesToShare(unittest.TestCase):
         lines = results.header(doc, french) + speed.lines(doc, french)
         self.assertEqual(lines[0], "local-ai-bench 0.2.0, speed, 2026-12-28")
         self.assertEqual(lines[1], "Carte : Some Card 8 Go | RAM : 32 Go | Processeur : Some CPU")
-        self.assertEqual(lines[2], "Système : Windows 11 | pilote de la carte 610.88 | 310 Mo de mémoire de la carte utilisés (modèle compris s'il est déjà chargé) | "
+        self.assertEqual(lines[2], "Système : Windows 11 | pilote de la carte 610.88 | carte limitée à 49 W (65 W au plus) | 310 Mo de mémoire de la carte utilisés (modèle compris s'il est déjà chargé) | "
                                    "18,5 Go de RAM libres | sur batterie")
-        self.assertEqual(lines[-1], "201 301 jetons : premier mot après 1 min 46 s, puis 62,7 jetons/s, fait caché trouvé")
+        self.assertEqual(lines[-1], "201 301 jetons : premier mot après 1 min 46 s (lecture à 1 892 jetons/s), puis 62,7 jetons/s, fait caché trouvé")
 
     def test_in_english_with_little_known(self):
         english, doc = words.load("en"), self.document(machine={"gpu": [], "ram_gb": 32, "cpu": "Some CPU"}, first_word_s=3.04)
         lines = results.header(doc, english) + speed.lines(doc, english)
         self.assertEqual(lines[1:3], ["GPU: unknown | RAM: 32 GB | CPU: Some CPU", "Model: m"])
-        self.assertIn("first word after 3.0 s, then 62.7 tokens/s", lines[-1])
+        self.assertIn("first word after 3.0 s (read at 66 217 tokens/s), then 62.7 tokens/s", lines[-1])
+
+    def test_the_reading_speed(self):
+        self.assertEqual(speed.reading({"prompt_tokens": 8000, "first_word_s": 0.3, "read_tokens_per_s": 31536}), 31536)
+        self.assertEqual(speed.reading({"prompt_tokens": 8000, "first_word_s": 2.0}), 4000)  # a result made before 0.5.0
+        english = words.load("en")
+        for unknown in ({"prompt_tokens": None}, {"first_word_s": None}):
+            doc = self.document(**unknown)
+            self.assertNotIn("read", speed.lines(doc, english)[0])
+            self.assertIn(" | - | 62.7 | ", speed.table(doc, None, english)[-1])
 
     def test_messages_exist_in_every_language(self):
         keys = set(words.load("en"))

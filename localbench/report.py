@@ -63,6 +63,8 @@ def card_row(card: dict, words: dict) -> str:
         parts.append(words["gb"].format(value=card["vram_gb"]))
     if card.get("driver"):
         parts.append(words["driver"].format(value=card["driver"]))
+    if results.power_limit(card, words):
+        parts.append(results.power_limit(card, words))
     return ", ".join(parts) + f" ({card['source']})"
 
 

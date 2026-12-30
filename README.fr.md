@@ -198,7 +198,9 @@ les deux autres sur un passage entier.
 
 Pour chaque taille de contexte (2 000, 8 000, 30 000 et 60 000 jetons par défaut) :
 
-1. **L'attente avant le premier mot** : le temps qu'il faut au modèle pour lire le contexte.
+1. **L'attente avant le premier mot** : le temps qu'il faut au modèle pour lire le contexte. La vitesse
+   de lecture, à côté, est la taille du contexte divisée par cette attente, premier mot compris : un
+   peu moins que ce qu'un moteur annonce pour la lecture seule (« prefill », « prompt processing »).
 2. **La vitesse d'écriture** ensuite, en jetons par seconde.
 3. **Si le modèle a trouvé un fait** caché au milieu du texte (un code d'accès). Une réponse rapide
    qui l'a manqué ne vaut pas grand-chose.
@@ -210,12 +212,12 @@ Qwen4-35B-A3B compressé en 2 bits (`UD-IQ2_XS`), servi par PolyStrata `v0.2.20-
 fenêtre de contexte de 262 144 jetons, Windows 11, le 28 décembre 2026.
 
 ```
-2 112 jetons : premier mot après 3,6 s, puis 92,5 jetons/s, fait caché trouvé
-8 017 jetons : premier mot après 4,8 s, puis 95,3 jetons/s, fait caché trouvé
-29 995 jetons : premier mot après 16,0 s, puis 89,2 jetons/s, fait caché trouvé
-60 092 jetons : premier mot après 30,5 s, puis 87,1 jetons/s, fait caché trouvé
-100 305 jetons : premier mot après 52,3 s, puis 73,4 jetons/s, fait caché trouvé
-201 299 jetons : premier mot après 1 min 46 s, puis 67,7 jetons/s, fait caché trouvé
+2 112 jetons : premier mot après 3,6 s (lecture à 587 jetons/s), puis 92,5 jetons/s, fait caché trouvé
+8 017 jetons : premier mot après 4,8 s (lecture à 1 670 jetons/s), puis 95,3 jetons/s, fait caché trouvé
+29 995 jetons : premier mot après 16,0 s (lecture à 1 875 jetons/s), puis 89,2 jetons/s, fait caché trouvé
+60 092 jetons : premier mot après 30,5 s (lecture à 1 970 jetons/s), puis 87,1 jetons/s, fait caché trouvé
+100 305 jetons : premier mot après 52,3 s (lecture à 1 918 jetons/s), puis 73,4 jetons/s, fait caché trouvé
+201 299 jetons : premier mot après 1 min 46 s (lecture à 1 895 jetons/s), puis 67,7 jetons/s, fait caché trouvé
 ```
 
 Sur cette machine, l'attente grandit régulièrement, d'environ 50 secondes pour 100 000 jetons. Ce que
@@ -437,8 +439,9 @@ python bench.py report
 Il réunit le résultat le plus récent de chaque épreuve trouvé dans `my-results` en une page Markdown,
 `report-<date>.md` :
 
-- l'ordinateur : système et sa version, carte graphique, sa mémoire et son pilote, RAM, processeur et
-  nombre de fils d'exécution, version de Python ;
+- l'ordinateur : système et sa version, carte graphique, sa mémoire, son pilote et sa limite de
+  puissance (NVIDIA seulement : la même carte est plus lente dans un portable qui lui donne moins de
+  watts), RAM, processeur et nombre de fils d'exécution, version de Python ;
 - le modèle : son nom, ce qui le sert (`--engine`), et s'il tourne sur cet ordinateur ;
 - pour chaque épreuve : date, réglages, mémoire de la carte utilisée et RAM libre au départ, secteur
   ou batterie, le tableau des résultats avec ma mesure de référence à côté, et votre `--note`.

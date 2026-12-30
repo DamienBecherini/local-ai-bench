@@ -10,7 +10,8 @@ MIN_TOKENS_FOR_SPEED = 20
 
 def ask(candidate: Candidate, request: Request) -> dict:
     """Sends the request and measures: the wait before the first piece of answer (reflection counts as a
-    piece), the total time, and the writing speed after the first piece."""
+    piece), the total time, the writing speed after the first piece, and the reading speed: the tokens of the
+    request over the wait. The wait holds the making of the first piece too, so it is a little under the real one."""
     started = time.perf_counter()
     first, pieces, chunks, usage = None, [], 0, {}
     for chunk in candidate.stream(request):
@@ -24,6 +25,9 @@ def ask(candidate: Candidate, request: Request) -> dict:
     speed = None
     if first is not None and written >= MIN_TOKENS_FOR_SPEED and total > first:
         speed = round((written - 1) / (total - first), 1)
-    return {"prompt_tokens": usage.get("prompt_tokens"), "completion_tokens": written,
+    prompt = usage.get("prompt_tokens")
+    # Taken here, before the wait is rounded: on a fast card, a tenth of a second is a large part of it.
+    reading = round(prompt / first) if prompt and first else None
+    return {"prompt_tokens": prompt, "completion_tokens": written,
             "first_word_s": None if first is None else round(first, 1), "total_s": round(total, 1),
-            "tokens_per_s": speed, "answer": "".join(pieces)}
+            "read_tokens_per_s": reading, "tokens_per_s": speed, "answer": "".join(pieces)}

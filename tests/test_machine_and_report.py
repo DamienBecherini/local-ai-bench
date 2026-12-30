@@ -6,10 +6,12 @@ import io
 import json
 import platform
 import tempfile
+import threading
 import unittest
+import unittest.mock
 from pathlib import Path
 
-from localbench import cli, config, machine, report, results, words
+from localbench import cli, config, machine, report, results, watts, words
 from tests.fake import FakeServer, ServerTest
 from tests.test_vision import answers
 
@@ -21,6 +23,39 @@ class Machine(unittest.TestCase):
                                     "driver": "610.88", "source": "nvidia-smi"})
         self.assertEqual((cards[1]["vram_gb"], cards[1]["vram_used_mb"]), (12, 0))
         self.assertEqual(machine.parse_nvidia_smi("NVIDIA-SMI has failed because it couldn't communicate with the driver."), [])
+
+    def test_the_power_limit_is_the_one_of_a_card_at_work(self):
+        rest, work, more = "60.00, 65.00, 0", "49.13, 65.00, 98", "51.04, 65.00, 85"
+        parsed = [watts.parse(line) for line in (rest, work, more, more)]
+        self.assertEqual(parsed[1], [(49.13, 65.0, 98.0)])
+        self.assertEqual(watts.summary(parsed), [{"power_limit_w": 51, "power_max_w": 65}])
+        self.assertEqual(watts.summary([watts.parse(rest)]), [{}])  # never at work: nothing is said
+        self.assertEqual(watts.summary([watts.parse("[N/A], 65.00, 98")]), [{}])
+        self.assertEqual(watts.summary([]), [])
+        self.assertEqual(watts.parse('Field "enforced.power.limit" is not a valid field to query.'), [])
+        two = watts.parse("475.00, 600.00, 99\n60.00, 170.00, 0")
+        self.assertEqual(watts.summary([two]), [{"power_limit_w": 475, "power_max_w": 600}, {}])
+
+    def test_the_power_limit_is_added_to_the_card_of_the_result(self):
+        for output, added in (("49.13, 65.00, 98", {"power_limit_w": 49, "power_max_w": 65}), ("60.00, 65.00, 0", {}), ("", {})):
+            asked = threading.Event()
+            card = machine.card("Some Card", "nvidia-smi")
+            with unittest.mock.patch.object(watts, "run", side_effect=lambda *_: asked.set() or output):
+                with watts.watched([card]):
+                    self.assertTrue(asked.wait(10))
+            self.assertEqual(card, {**machine.card("Some Card", "nvidia-smi"), **added})
+        by_hand = machine.card("My Card", "given by hand")
+        with unittest.mock.patch.object(watts, "run", side_effect=AssertionError("not asked")), watts.watched([by_hand]):
+            pass
+        self.assertEqual(by_hand, machine.card("My Card", "given by hand"))
+
+    def test_the_power_limit_in_words(self):
+        english, card = words.load("en"), machine.card("Some Card", "nvidia-smi", vram_gb=8)
+        for known, shown in (({"power_limit_w": 49, "power_max_w": 65}, "GPU limited to 49 W (65 W at most)"),
+                             ({"power_limit_w": 49}, "GPU limited to 49 W"), ({}, "")):
+            self.assertEqual(results.power_limit({**card, **known}, english), shown)
+        self.assertEqual(report.card_row({**card, "power_limit_w": 49}, english), "Some Card, 8 GB, GPU limited to 49 W (nvidia-smi)")
+        self.assertEqual(report.card_row(card, english), "Some Card, 8 GB (nvidia-smi)")
 
     def test_macos(self):
         apple = json.dumps({"SPDisplaysDataType": [{"_name": "Apple M2 Pro", "sppci_model": "Apple M2 Pro"}]})
@@ -121,7 +156,7 @@ class Report(ServerTest):
                          "## Speed with a growing context", "## Reading documents (images)", "| **Total** | **32 / 32** | **32 / 32** ",
                          "Note: browser open", "Everything here is checked by program", "Columns marked (ref.): NVIDIA GeForce RTX 5070 Laptop GPU 8 GB"):
             self.assertIn(expected, page)
-        self.assertIn("| 3.6 s | 92.5 | found |", page)  # the reference run, next to the numbers of this computer
+        self.assertIn("| 3.6 s | 587 | 92.5 | found |", page)  # the reference run, next to the numbers of this computer
 
     def bench_report(self, folder):
         out, err = io.StringIO(), io.StringIO()

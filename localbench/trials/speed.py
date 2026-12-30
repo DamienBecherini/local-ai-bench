@@ -1,8 +1,8 @@
 """Speed trial: how fast is a model when the context grows?
 
 The same invented text for everybody, at growing sizes. For each size: the wait before the first word
-(the time the model needs to read the context), the writing speed after that, and whether the model found
-a fact hidden in the middle of the text.
+(the time the model needs to read the context) and the reading speed it gives, the writing speed after that,
+and whether the model found a fact hidden in the middle of the text.
 
 What is sent and how it is timed has not changed since version 0.1.0 (then called context-ramp):
 tests/test_speed.py compares it with values frozen from that version.
@@ -157,13 +157,24 @@ def run(candidate: Candidate, settings: dict, words: dict, say) -> dict:
 # ---------------------------------------------------------------------------------------------------
 # The result, in words.
 
+def reading(result: dict) -> int | None:
+    """Tokens read per second. A result made before version 0.5.0 does not hold it: it is then taken from the wait,
+    which is written to a tenth of a second."""
+    if result.get("read_tokens_per_s"):
+        return result["read_tokens_per_s"]
+    tokens, wait = result.get("prompt_tokens"), result.get("first_word_s")
+    return round(tokens / wait) if tokens and wait else None
+
+
 def lines(document: dict, words: dict) -> list[str]:
     out = []
     for result in document["results"]:
         speed = words["speed"].format(value=decimal(result["tokens_per_s"], words)) if result["tokens_per_s"] else words["no_speed"]
+        read = reading(result)
         out.append(words["speed_line"].format(
             tokens=thousands(result["prompt_tokens"] or result["target"]),
             wait=duration(result["first_word_s"] or result["total_s"], words), speed=speed,
+            reading=words["reading"].format(value=thousands(read)) if read else "",
             fact=words["found"] if result["fact_found"] else words["missed"]))
     return out
 
@@ -171,11 +182,12 @@ def lines(document: dict, words: dict) -> list[str]:
 def table(document: dict, reference: dict | None, words: dict) -> list[str]:
     """Markdown table for the report; with the reference run next to it, size by size, when there is one."""
     theirs = {result["target"]: result for result in (reference or {}).get("results", [])}
-    cells = lambda result: ["", "", ""] if not result else [  # noqa: E731
+    cells = lambda result: [""] * 4 if not result else [  # noqa: E731
         duration(result["first_word_s"] or result["total_s"], words),
+        thousands(reading(result)) if reading(result) else "-",
         decimal(result["tokens_per_s"], words) if result["tokens_per_s"] else "-",
         words["found"] if result["fact_found"] else words["missed"]]
-    columns = [words["col_tokens"], words["col_wait"], words["col_speed"], words["col_fact"]]
+    columns = [words["col_tokens"], words["col_wait"], words["col_reading"], words["col_speed"], words["col_fact"]]
     if theirs:
         columns += [words["col_ref"].format(name=column) for column in columns[1:]]
     out = ["| " + " | ".join(columns) + " |", "|" + "---:|" * len(columns)]

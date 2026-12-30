@@ -97,8 +97,10 @@ def build(docs: dict[str, dict], references: dict[str, dict], words: dict) -> li
     for trial, doc in docs.items():
         module = importlib.import_module(f"{__package__}.trials.{trial}")
         reference = references.get(trial)
-        out += ["", "## " + words.get("trial_" + trial, trial), "",
+        out += ["", "## " + words.get("trial_" + trial, trial) + (f" ({words['beta_mark']})" if trials.beta(module) else ""), "",
                 words["trial_run"].format(date=doc["bench"]["date"], time=doc["bench"].get("time", "?"), version=doc["bench"]["version"])]
+        if trials.beta(module):
+            out.append(words["beta_result"])
         start = results.state_at_start(doc["machine"], words)
         if start:
             out.append(words["at_start"].format(details=", ".join(start)))

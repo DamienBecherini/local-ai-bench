@@ -44,7 +44,11 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--note", help='a short remark added to the result: "browser open"...')
     for name in TRIALS:
         module = importlib.import_module(f"{trials.__name__}.{name}")
-        module.arguments(commands.add_parser(name, parents=[common, run], help=(module.__doc__ or "").strip().splitlines()[0]))
+        summary = (module.__doc__ or "").strip().splitlines()[0]
+        command = commands.add_parser(name, parents=[common, run], help=summary + (" (beta: runs only with --beta)" if trials.beta(module) else ""))
+        if trials.beta(module):
+            command.add_argument("--beta", action="store_true", help="run this trial although it is still in beta: its method is not settled")
+        module.arguments(command)
     commands.add_parser("report", parents=[common], help="one page to publish, from the results of the output folder")
     commands.add_parser("machine", parents=[common], help="show what the bench reads on this computer")
     return main
@@ -53,7 +57,8 @@ def parser() -> argparse.ArgumentParser:
 def given(options, trial) -> dict:
     """The command line, in the shape of the settings file."""
     top = {key: value for key, value in (("language", options.lang), ("output", options.output),
-                                         ("note", getattr(options, "note", None)), ("gpu", getattr(options, "gpu", None))) if value}
+                                         ("note", getattr(options, "note", None)), ("gpu", getattr(options, "gpu", None)),
+                                         ("beta", getattr(options, "beta", None))) if value}
     candidate = {key: getattr(options, key, None) for key in ("url", "model", "engine")}
     top["candidate"] = {key: value for key, value in candidate.items() if value}
     if trial:
@@ -86,7 +91,7 @@ def run_trial(name: str, trial, settings: dict, words: dict) -> int:
     if not outcome["results"]:
         return 1
     doc = results.document(name, computer, {**candidate.describe(), "engine": place["engine"]}, settings["note"], outcome)
-    lines = results.header(doc, words) + trial.lines(doc, words)
+    lines = results.header(doc, words) + ([words["beta_result"]] if trials.beta(trial) else []) + trial.lines(doc, words)
     saved = results.save(doc, lines, Path(settings["output"]))
     print("\n" + words["share"] + "\n")
     print("\n".join(lines))
@@ -111,6 +116,12 @@ def main(arguments: list[str] | None = None) -> int:
         print(wording.load(wording.system_language())["bad_settings"].format(error=error), file=sys.stderr)
         return 2
     words = wording.load(settings["language"] or wording.system_language())
+    if not isinstance(settings["beta"], bool):
+        print(words["bad_settings"].format(error=f"beta is true or false, not {settings['beta']!r}"), file=sys.stderr)
+        return 2
+    if trial and trials.beta(trial) and not settings["beta"]:  # said before anything is sent to the server
+        print(words["beta_off"].format(trial=options.command), file=sys.stderr)
+        return 2
     if trial:
         file, held = config.read(options.config)
         if file:  # said before anything runs: a file can name a program to run, or where the key goes

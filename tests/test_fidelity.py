@@ -1,5 +1,6 @@
 """Tests of the fidelity trial against a fake local server."""
 import contextlib
+import importlib
 import io
 import json
 import math
@@ -8,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from localbench import cli, words
+from localbench import cli, trials, words
 from localbench.ports import SettingsError
 from localbench.trials import fidelity
 from tests.fake import FakeServer, ServerTest, likely_words
@@ -89,6 +90,10 @@ class TheMeasure(unittest.TestCase):
 
 
 class FidelityTest(ServerTest):
+    def bench(self, trial, *arguments, folder=None, beta=("--beta",)):
+        """The trial is in beta: every test asks for it in so many words, but those that say what happens without."""
+        return super().bench(trial, *(beta if trial == "fidelity" else ()), *arguments, folder=folder)
+
     def result(self, folder) -> Path:
         return next(Path(folder).glob("fidelity-*.json"))
 
@@ -98,6 +103,29 @@ class FidelityTest(ServerTest):
         kept = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, kept, True)
         return Path(shutil.copy(self.result(folder), kept / "somebody-private-reference.json"))
+
+    def test_a_beta_trial_is_off_until_it_is_asked_for(self):
+        self.assertTrue(fidelity.BETA)
+        code, out, err, folder = self.bench("fidelity", beta=())
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("fidelity is a beta trial, off by default", err)
+        self.assertIn("--beta", err)
+        self.assertEqual((len(FakeServer.seen), list(folder.glob("*"))), (0, []))  # said before anything is sent
+        settings = folder / "settings.toml"
+        settings.write_text("beta = true\n", encoding="utf-8")
+        code, out, err, _ = self.bench("fidelity", "--config", str(settings), beta=())
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn(", fidelity, ", out)
+        self.assertIn("\nBeta trial: its method is not settled.", out)  # in what the person shares
+        settings.write_text('beta = "yes"\n', encoding="utf-8")
+        code, _, err, _ = self.bench("fidelity", "--config", str(settings), beta=())
+        self.assertEqual(code, 2)
+        self.assertIn("beta is true or false", err)
+
+    def test_the_other_trials_are_not_in_beta(self):
+        self.assertEqual([name for name in cli.TRIALS if trials.beta(importlib.import_module(f"localbench.trials.{name}"))], ["fidelity"])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(["speed", "--beta"])  # the option exists only where it means something
 
     def test_a_run_alone_records_and_compares_nothing(self):
         code, out, err, folder = self.bench("fidelity")
@@ -151,7 +179,7 @@ class FidelityTest(ServerTest):
         with contextlib.redirect_stdout(report_out):
             self.assertEqual(cli.main(["report", "--output", str(folder), "--lang", "en"]), 0)
         page = report_out.getvalue()
-        for expected in ("## Fidelity to a reference file of the same model", "| Texts | Positions compared | Same first word | Divergence (KL, lower bound) |",
+        for expected in ("## Fidelity to a reference file of the same model (beta)\n", "\nBeta trial: its method is not settled.", "| Texts | Positions compared | Same first word | Divergence (KL, lower bound) |",
                          f"| **Total** | **200** | **{total['same']}** | **{total['kl']:.4f}** |", "Everything here is checked by program"):
             self.assertIn(expected, page)
 

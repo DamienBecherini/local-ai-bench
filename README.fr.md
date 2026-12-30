@@ -30,7 +30,7 @@ différents se comparent.
 | `speed` | Combien vous attendez, et à quelle vitesse le modèle écrit, quand le contexte grandit | prête |
 | `vision` | Si le modèle lit juste les documents : montants, dates, noms | prête |
 | `office` | S'il sait travailler comme agent sur des fichiers de bureau | prête, demande Docker ou Podman, ou Windows 11 |
-| `fidelity` | De combien un fichier compressé d'un modèle s'est éloigné d'un fichier plus fidèle du même modèle | facultative, demande un serveur qui donne les probabilités de ses mots |
+| `fidelity` | De combien un fichier compressé d'un modèle s'est éloigné d'un fichier plus fidèle du même modèle | bêta, coupée par défaut : elle ne tourne qu'avec `--beta`. Demande un serveur qui donne les probabilités de ses mots |
 
 - Python et sa bibliothèque standard seulement : rien à installer en plus pour `speed` et `vision`.
   Dans `office`, le modèle lance des commandes : il faut en plus un bac à sable pour l'y garder, un
@@ -367,7 +367,14 @@ niveau, et en regardant ce qui a vraiment été réfléchi.
 
 ### fidelity (fidélité)
 
-Facultative. Un modèle local tourne presque toujours depuis un fichier compressé (4, 3, 2 bits par
+**En bêta, coupée par défaut.** Sans `--beta` sur la ligne de commande (ou `beta = true` dans
+`bench.toml`), le banc refuse de lancer cette épreuve et dit pourquoi. Sa méthode n'est pas arrêtée :
+sur le seul moteur local où je l'ai essayée, le même fichier mesuré deux fois de suite n'a pas donné
+les mêmes probabilités (voir [Limites](#limites)). Un résultat
+dit qu'il vient d'une épreuve en bêta ; ne publiez pas ses chiffres comme une comparaison entre deux
+fichiers avant d'avoir mesuré un fichier contre lui-même.
+
+Un modèle local tourne presque toujours depuis un fichier compressé (4, 3, 2 bits par
 poids…). Cette épreuve dit de combien un tel fichier s'est éloigné d'un fichier plus fidèle du même
 modèle, sans lui donner de tâche : à 200 endroits de textes inventés, trouve-t-il encore les mêmes
 mots probables ?
@@ -386,9 +393,9 @@ Deux passages, un par fichier :
 
 ```powershell
 # 1. le fichier le plus fidèle que vous pouvez faire tourner : il devient la référence
-python bench.py fidelity --url http://127.0.0.1:8080 --engine "mon moteur, 4 bits"
+python bench.py fidelity --beta --url http://127.0.0.1:8080 --engine "mon moteur, 4 bits"
 # 2. le fichier à examiner, comparé au résultat du premier passage
-python bench.py fidelity --url http://127.0.0.1:8080 --engine "mon moteur, 2 bits" --reference my-results\fidelity-20261230-1105.json
+python bench.py fidelity --beta --url http://127.0.0.1:8080 --engine "mon moteur, 2 bits" --reference my-results\fidelity-20261230-1105.json
 ```
 
 Le premier passage ne fait qu'enregistrer. Le second dit :
@@ -468,7 +475,7 @@ le modèle trouvait les plus probables pour continuer un texte inventé, et leur
 | `--steps`, `--pause` | speed : tailles de contexte en jetons, et secondes de repos entre deux tailles |
 | `--thinking`, `--runs`, `--only` | vision : niveaux de réflexion, nombre de passages, documents à montrer |
 | `--thinking`, `--runs`, `--only`, `--seconds`, `--traces` | office : niveau de réflexion, nombre de passages, tâches à jouer, secondes accordées par tâche, dossier où garder ce que l'agent a fait |
-| `--reference` | fidelity : le résultat `.json` d'un passage antérieur, auquel celui-ci est comparé |
+| `--beta`, `--reference` | fidelity : lancer cette épreuve bien qu'elle soit en bêta ; le résultat `.json` d'un passage antérieur, auquel celui-ci est comparé |
 
 Tout peut aussi s'écrire dans un fichier : copiez [bench.example.toml](bench.example.toml) en
 `bench.toml` et gardez ce que vous changez.

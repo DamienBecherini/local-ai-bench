@@ -29,7 +29,7 @@ material for everybody, so that results from different computers can be compared
 | `speed` | How long you wait, and how fast the model writes, when the context grows | ready |
 | `vision` | Whether the model reads documents right: amounts, dates, names | ready |
 | `office` | Whether it can work as an agent on office files | ready, needs Docker or Podman, or Windows 11 |
-| `fidelity` | How far a compressed file of a model has moved from a more faithful file of the same model | optional, needs a server that gives the probabilities of its words |
+| `fidelity` | How far a compressed file of a model has moved from a more faithful file of the same model | beta, off by default: it runs only with `--beta`. Needs a server that gives the probabilities of its words |
 
 - Python and its standard library only: nothing to install for `speed` and `vision`. `office` lets the
   model run commands, so it also needs a sandbox to keep the model in: a container tool, or the
@@ -344,7 +344,14 @@ and with a look at what was really thought.
 
 ### fidelity
 
-Optional. A local model is usually run from a compressed file (4, 3, 2 bits per weight...). This trial
+**Beta, off by default.** Without `--beta` on the command line (or `beta = true` in `bench.toml`),
+the bench refuses to run this trial and says why. Its method is not settled: on the one local engine
+I tried it on, the same file measured twice in a row did not give the same probabilities (see
+[Limits](#limits)). A result says that it comes from a
+beta trial; do not publish its numbers as a comparison between two files before you have measured
+a file against itself.
+
+A local model is usually run from a compressed file (4, 3, 2 bits per weight...). This trial
 says how far such a file has moved from a more faithful file of the same model, without giving it any
 task: at 200 places in invented texts, does it still find the same words likely?
 
@@ -362,9 +369,9 @@ Two runs, one per file:
 
 ```powershell
 # 1. the most faithful file you can run: it becomes the reference
-python bench.py fidelity --url http://127.0.0.1:8080 --engine "my engine, 4 bits"
+python bench.py fidelity --beta --url http://127.0.0.1:8080 --engine "my engine, 4 bits"
 # 2. the file to look at, compared with the result of the first run
-python bench.py fidelity --url http://127.0.0.1:8080 --engine "my engine, 2 bits" --reference my-results\fidelity-20261230-1105.json
+python bench.py fidelity --beta --url http://127.0.0.1:8080 --engine "my engine, 2 bits" --reference my-results\fidelity-20261230-1105.json
 ```
 
 The first run only records. The second one says:
@@ -440,7 +447,7 @@ invented text, and their probabilities.
 | `--steps`, `--pause` | speed: context sizes in tokens, and seconds of rest between two sizes |
 | `--thinking`, `--runs`, `--only` | vision: thinking levels, number of runs, documents to show |
 | `--thinking`, `--runs`, `--only`, `--seconds`, `--traces` | office: thinking level, number of runs, tasks to play, seconds allowed per task, folder where what the agent did is kept |
-| `--reference` | fidelity: the `.json` result of an earlier run, with which this one is compared |
+| `--beta`, `--reference` | fidelity: run this trial although it is in beta; the `.json` result of an earlier run, with which this one is compared |
 
 Everything can also be written in a file: copy [bench.example.toml](bench.example.toml) to
 `bench.toml` and keep what you change.

@@ -1,6 +1,7 @@
 """Fidelity trial: how far is a compressed file from a more faithful file of the same model?
 
-Optional, and only for a server that gives the probabilities of the words it could write (logprobs). Short
+In beta, off by default (BETA below): the one local engine it was tried on does not give the same probabilities
+twice for the same file. Only for a server that gives the probabilities of the words it could write (logprobs). Short
 invented texts are cut at several places; the model is asked to continue, and the bench keeps what it finds
 likely as the first word, with the probabilities. Alone, a run only records that. With --reference <an earlier
 result>, it is compared with it, position by position: same first word or not, and how far the probabilities are.
@@ -21,6 +22,7 @@ from ..ports import Candidate, Refused, Request, SettingsError
 from ..words import said
 from .speed import numbers  # the reproducible series of integers: the same draws on every Python
 
+BETA = True  # runs only with --beta, or beta = true in the settings: the method is not settled
 DEFAULTS = {"data": "mix-1", "reference": ""}
 DATA = Path(__file__).resolve().parents[2] / "data" / "fidelity"
 TEMPERATURE = 0

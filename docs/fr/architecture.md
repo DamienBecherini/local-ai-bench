@@ -146,6 +146,11 @@ Un fichier dans `localbench/trials/` ; son nom devient une commande. Il expose `
 [trials/\_\_init\_\_.py](../../localbench/trials/__init__.py). Les réglages vont dans `[<épreuve>]` de
 `bench.toml`, les messages dans `lang/*.json`, le matériel dans `data/<épreuve>/`.
 
+Une épreuve dont la méthode n'est pas arrêtée écrit `BETA = True` dans son fichier, comme `fidelity`.
+Elle ne tourne alors que si la personne le demande (`--beta`, ou `beta = true` dans `bench.toml`),
+et son résultat comme le rapport disent que c'est une épreuve en bêta. Rien d'autre ne change : aucun
+test sur le nom d'une épreuve.
+
 ## Le fichier de résultat
 
 La même enveloppe pour toutes les épreuves ; une épreuve où le modèle agit ajoute `sandbox` et `agent` :

@@ -16,6 +16,7 @@ DEFAULTS = {
     "note": "",
     "gpu": "",  # empty: detected
     "awake": True,  # the computer and its screen are kept awake while a trial runs (localbench/awake.py)
+    "beta": False,  # the trials still in beta (BETA = True in their file) refuse to run; True, or --beta: they run
     "candidate": {
         "adapter": "openai",
         "url": "http://127.0.0.1:8080",

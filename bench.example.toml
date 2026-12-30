@@ -11,6 +11,7 @@ output = "my-results"    # folder of the result files
 note = ""                # a short remark added to every result: "browser open", "second screen plugged in"...
 gpu = ""                 # name of your graphics card, when the bench does not find it: "Radeon RX 7900 XT 20 GB"
 awake = true             # keep the computer and its screen awake while a trial runs; false: the bench asks nothing
+beta = false             # true: the trials still in beta (fidelity) run; false: they refuse and say why
 
 # The candidate: the model that takes the bench.
 [candidate]
@@ -78,6 +79,7 @@ only = []                    # names of the tasks to give; empty: all
 seconds = 420                # time limit of one task
 traces = ""                  # a folder where what the agent tool printed is kept, one file per task; empty: not kept
 
+# A beta trial: it runs only with beta = true above, or --beta on the command line.
 [fidelity]
 data = "mix-1"               # the set of texts: data/fidelity/mix-1
 reference = ""               # the .json result of an earlier run of this trial, to compare this one with; empty: nothing is compared

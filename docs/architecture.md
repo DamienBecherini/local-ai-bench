@@ -137,6 +137,10 @@ One file in `localbench/trials/`; its name becomes a command. It exposes `DEFAUL
 [trials/\_\_init\_\_.py](../localbench/trials/__init__.py). Settings go to `[<trial>]` in `bench.toml`,
 messages to `lang/*.json`, material to `data/<trial>/`.
 
+A trial whose method is not settled says `BETA = True` in its file, as `fidelity` does. It then
+runs only when the person asks for it (`--beta`, or `beta = true` in `bench.toml`), and its result
+and the report say that it is a beta trial. Nothing else changes: no test on the name of a trial.
+
 ## The result file
 
 The same envelope for every trial; a trial where the model acts adds `sandbox` and `agent`:

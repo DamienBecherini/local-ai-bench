@@ -1,0 +1,214 @@
+{
+ "id": "mix-1",
+ "description": "Forty short invented texts in six families: French, English, code, structured data, amounts and dates, and other languages. Each text is cut at several places; the model is asked to continue it, and only what it finds likely as the first word is kept.",
+ "instruction": "Continue the text below from the exact place where it stops. Write only what comes next: no introduction, no comment, no quotation marks, and do not repeat the text.",
+ "cuts": [
+  30,
+  45,
+  60,
+  75,
+  90
+ ],
+ "texts": [
+  {
+   "id": "fr-letter",
+   "category": "French",
+   "text": "Madame Aubrac, nous avons bien reçu votre courrier du 12 février concernant la livraison incomplète de votre commande. Après vérification auprès de notre entrepôt, il apparaît que deux des six chaises commandées n'ont pas été chargées dans le camion. Nous vous prions d'accepter nos excuses pour ce désagrément. Les deux chaises manquantes vous seront livrées jeudi prochain, entre neuf heures et midi, sans aucun frais supplémentaire. Si ce créneau ne vous convient pas, vous pouvez en choisir un autre en appelant notre service clientèle. Pour vous remercier de votre patience, nous joignons à ce courrier un bon de réduction de dix pour cent, valable sur votre prochaine commande. Nous vous prions d'agréer, Madame, l'expression de nos salutations distinguées."
+  },
+  {
+   "id": "fr-minutes",
+   "category": "French",
+   "text": "Compte rendu de la réunion d'équipe du lundi. Étaient présents : Claire, Bastien, Mounir et Odile ; Jeanne était excusée. Premier point : le nouveau logiciel de planning. Bastien rappelle que la période d'essai se termine à la fin du mois et que trois personnes seulement l'ont utilisé. Il est décidé que chacun saisira ses congés dans l'outil avant vendredi, afin de pouvoir juger sur pièces. Deuxième point : l'accueil des stagiaires. Odile propose de préparer un livret de deux pages avec les horaires, les contacts utiles et le plan des locaux. Mounir se charge de la première version. Troisième point : la panne de la photocopieuse. Le réparateur passera mercredi matin ; d'ici là, on utilise celle du premier étage. Prochaine réunion dans quinze jours, même heure."
+  },
+  {
+   "id": "fr-recipe",
+   "category": "French",
+   "text": "Soupe de potiron aux châtaignes, pour quatre personnes. Épluchez un kilo de potiron et coupez la chair en gros dés. Dans une grande casserole, faites fondre un oignon émincé dans une noix de beurre, sans le laisser colorer. Ajoutez le potiron, deux pommes de terre coupées en morceaux et une douzaine de châtaignes cuites. Couvrez d'eau à hauteur, salez légèrement et laissez mijoter vingt-cinq minutes à feu doux. Quand les légumes sont tendres, mixez le tout jusqu'à obtenir une texture bien lisse. Versez un peu de crème, poivrez, puis goûtez avant de rectifier l'assaisonnement. Servez très chaud, avec quelques châtaignes émiettées sur le dessus et une tranche de pain grillé."
+  },
+  {
+   "id": "fr-notice",
+   "category": "French",
+   "text": "Avant la première utilisation de la bouilloire, lisez attentivement cette notice. Remplissez l'appareil avec de l'eau froide sans dépasser le repère maximum, puis posez-le sur son socle. Appuyez sur l'interrupteur : le voyant s'allume et l'eau commence à chauffer. La bouilloire s'arrête automatiquement dès que l'eau bout. Ne soulevez jamais le couvercle pendant le fonctionnement, car la vapeur peut provoquer des brûlures. Après usage, débranchez le socle et laissez refroidir l'appareil avant de le ranger. Pour enlever le calcaire, faites bouillir un mélange d'eau et de vinaigre blanc une fois par mois, puis rincez deux fois à l'eau claire. N'immergez jamais la bouilloire ni son socle dans l'eau."
+  },
+  {
+   "id": "fr-story",
+   "category": "French",
+   "text": "Le train s'arrêta dans une gare dont Léonie ne connaissait pas le nom. Par la fenêtre, elle vit un quai désert, une horloge arrêtée et, tout au bout, un chien qui dormait sous un banc. Personne ne monta, personne ne descendit. Le contrôleur passa dans le couloir en répétant que l'arrêt durerait quelques minutes, mais sa voix manquait de conviction. Léonie referma son livre. Elle pensa à sa grand-mère, qui l'attendait sans doute déjà devant la maison, un tablier noué autour de la taille, et qui s'inquiéterait si le retard se prolongeait. Alors elle prit son sac, hésita un instant, puis se leva pour aller demander ce qui se passait vraiment."
+  },
+  {
+   "id": "fr-email",
+   "category": "French",
+   "text": "Salut Karim, juste un mot pour te dire que j'ai bien récupéré les clés du local hier soir. Par contre, impossible de trouver le code de l'alarme : tu l'avais noté quelque part ? J'ai cherché dans le tiroir du bureau et sur le tableau en liège, rien. Du coup je n'ai pas osé entrer, j'avais peur de réveiller tout le quartier. Si tu peux me l'envoyer par texto avant midi, ce serait top, parce que le livreur passe cet après-midi avec les cartons de la brocante. Ah, et pense à me dire où tu as rangé la caisse, je ne voudrais pas retourner tout le placard. On se voit samedi pour installer les tables ? Bonne journée, Élodie"
+  },
+  {
+   "id": "fr-legal",
+   "category": "French",
+   "text": "Article 7 : durée et résiliation. Le présent contrat est conclu pour une durée d'un an à compter de sa signature. Il est renouvelé par tacite reconduction pour des périodes successives de même durée, sauf dénonciation par l'une des parties. La partie qui souhaite y mettre fin en informe l'autre par lettre recommandée avec accusé de réception, au moins deux mois avant l'échéance. En cas de manquement grave de l'une des parties à ses obligations, l'autre partie peut résilier le contrat sans préavis, après une mise en demeure restée sans effet pendant trente jours. La résiliation ne donne droit à aucune indemnité, mais les sommes dues pour les prestations déjà réalisées restent exigibles."
+  },
+  {
+   "id": "fr-explainer",
+   "category": "French",
+   "text": "Pourquoi le ciel est-il bleu ? La lumière du Soleil nous paraît blanche, mais elle est en réalité un mélange de toutes les couleurs. Lorsqu'elle traverse l'atmosphère, elle rencontre les molécules de l'air, qui la dévient dans toutes les directions. Ce phénomène, appelé diffusion, n'agit pas de la même façon sur toutes les couleurs : le bleu est beaucoup plus dévié que le rouge. Quel que soit l'endroit du ciel que l'on regarde, on reçoit donc surtout de la lumière bleue. Le soir, les rayons traversent une couche d'air bien plus épaisse ; le bleu s'est dispersé en chemin, et il ne reste que les teintes orangées qui colorent le couchant."
+  },
+  {
+   "id": "en-memo",
+   "category": "English",
+   "text": "To all staff: starting next Monday, the main entrance will be closed for six weeks while the lobby is being renovated. Please use the side door on Mill Street, which will be open from seven in the morning until eight at night. Your badge works there as usual. Deliveries must go through the loading dock at the back of the building, and visitors should be met at the side door by the person they have come to see. The bicycle racks have been moved to the car park, next to the charging points. If you have mobility needs and the side door is a problem, tell the facilities team this week so that we can arrange something that suits you."
+  },
+  {
+   "id": "en-story",
+   "category": "English",
+   "text": "By the time Nora reached the lighthouse, the tide had already covered the path behind her. She knocked twice, though she knew nobody had lived there for years, and the door swung open on its own. Inside, the air smelled of salt and old paper. A staircase wound up into the dark, and on the lowest step someone had left a lantern, still warm to the touch. She told herself there was a sensible explanation. Then she heard it: a chair scraping across the floor, somewhere far above, and the slow, patient sound of footsteps coming down."
+  },
+  {
+   "id": "en-manual",
+   "category": "English",
+   "text": "To replace the filter, first switch the machine off and unplug it from the wall. Wait at least ten minutes for the water inside to cool down. Open the panel on the right side by pressing the two clips at the same time, then pull the old filter straight out; a little water may drip, so keep a cloth nearby. Remove the new filter from its wrapping and rinse it under cold water for thirty seconds. Slide it into place until you hear a click, close the panel, and plug the machine back in. Run two full cycles with water only before making your first drink. The filter should be replaced every three months, or sooner if the orange light comes on."
+  },
+  {
+   "id": "en-review",
+   "category": "English",
+   "text": "Honestly, I didn't expect much from a backpack at this price, but I've been using it every day for two months now and it's holding up great. The zips are smooth, the straps don't dig into my shoulders, and the laptop sleeve actually fits my fifteen-inch machine, which is rare. My only complaint is the side pocket: it's too shallow for a proper water bottle, so mine fell out twice on the bus. Also, the grey looks a bit greener in real life than in the photos. Still, for the money, I'd buy it again without thinking, and I've already recommended it to my sister."
+  },
+  {
+   "id": "en-science",
+   "category": "English",
+   "text": "Bread rises because of a tiny living organism called yeast. When yeast is mixed with flour and water, it begins to feed on the sugars in the dough and releases carbon dioxide as it does so. The gas cannot escape easily, because kneading has built a stretchy network of proteins that traps it in thousands of small bubbles. As the bubbles grow, the dough swells to twice its size. In the oven, the heat makes the gas expand even further before the yeast dies and the crust hardens, fixing the loaf in its final shape. Without yeast, the same ingredients would give a flat, dense cake."
+  },
+  {
+   "id": "en-travel",
+   "category": "English",
+   "text": "From the station, walk straight ahead until you reach the fountain, then turn left into the narrow street with the bakery on the corner. Follow it for about three hundred metres; you will pass a small park on your right. At the traffic lights, cross the road and take the stairs that go down towards the river. The guesthouse is the third building after the bridge, with green shutters and a blue door. If you arrive after ten in the evening, the front door will be locked: ring the bell marked with the number four and wait for someone to come down. Breakfast is served between seven and half past nine in the room next to the garden."
+  },
+  {
+   "id": "en-support",
+   "category": "English",
+   "text": "Hello Daniel, thank you for getting in touch, and I'm sorry to hear that your order arrived damaged. I have checked your account and I can see that the parcel was delivered on Tuesday. You do not need to send the broken lamp back to us. We can either ship a replacement today, which should reach you within three working days, or refund the full amount to the card you paid with. Please reply to this message and let me know which option you prefer. If you choose the replacement, it would help us if you could attach a photo of the damaged box, so that we can raise the matter with the carrier. Kind regards, Maya, customer care team"
+  },
+  {
+   "id": "code-python",
+   "category": "code",
+   "text": "def group_by_month(entries):\n    \"\"\"Return the total amount of the entries for each month.\n\n    Each entry is a dict with the keys \"date\" (a string such as \"2026-03-14\")\n    and \"amount\" (a number). The result maps \"2026-03\" to the sum of the month.\n    \"\"\"\n    totals = {}\n    for entry in entries:\n        month = entry[\"date\"][:7]\n        totals[month] = totals.get(month, 0) + entry[\"amount\"]\n    return dict(sorted(totals.items()))\n\n\ndef largest_month(entries):\n    totals = group_by_month(entries)\n    if not totals:\n        return None\n    return max(totals, key=totals.get)"
+  },
+  {
+   "id": "code-javascript",
+   "category": "code",
+   "text": "// Shows how many characters are left in a text field.\nconst field = document.querySelector(\"#message\");\nconst counter = document.querySelector(\"#counter\");\nconst limit = 280;\n\nfunction update() {\n  const left = limit - field.value.length;\n  counter.textContent = left + \" characters left\";\n  counter.classList.toggle(\"warning\", left < 20);\n  if (left < 0) {\n    field.value = field.value.slice(0, limit);\n    update();\n  }\n}\n\nfield.addEventListener(\"input\", update);\nupdate();"
+  },
+  {
+   "id": "code-sql",
+   "category": "code",
+   "text": "-- Customers who ordered more than three times this year, with what they spent.\nSELECT c.id,\n       c.name,\n       COUNT(o.id) AS orders,\n       SUM(o.total) AS spent\nFROM customers AS c\nJOIN orders AS o ON o.customer_id = c.id\nWHERE o.created_at >= '2026-01-01'\n  AND o.status = 'paid'\nGROUP BY c.id, c.name\nHAVING COUNT(o.id) > 3\nORDER BY spent DESC\nLIMIT 20;"
+  },
+  {
+   "id": "code-shell",
+   "category": "code",
+   "text": "#!/bin/sh\n# Keeps the seven most recent backups of a folder and deletes the older ones.\nset -eu\n\nsource_dir=\"$1\"\nbackup_dir=\"$2\"\nstamp=$(date +%Y%m%d-%H%M%S)\n\nmkdir -p \"$backup_dir\"\ntar -czf \"$backup_dir/backup-$stamp.tar.gz\" -C \"$source_dir\" .\necho \"Backup written: backup-$stamp.tar.gz\"\n\ncount=0\nfor file in $(ls -t \"$backup_dir\"/backup-*.tar.gz); do\n    count=$((count + 1))\n    if [ \"$count\" -gt 7 ]; then\n        rm -- \"$file\"\n        echo \"Removed old backup: $file\"\n    fi\ndone"
+  },
+  {
+   "id": "code-html",
+   "category": "code",
+   "text": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Opening hours</title>\n</head>\n<body>\n  <h1>Opening hours</h1>\n  <table>\n    <tr><th>Day</th><th>Morning</th><th>Afternoon</th></tr>\n    <tr><td>Monday</td><td>9:00 to 12:00</td><td>14:00 to 18:00</td></tr>\n    <tr><td>Tuesday</td><td>9:00 to 12:00</td><td>closed</td></tr>\n    <tr><td>Wednesday</td><td>closed</td><td>14:00 to 19:00</td></tr>\n  </table>\n  <p>For an appointment outside these hours, please <a href=\"contact.html\">write to us</a>.</p>\n</body>\n</html>"
+  },
+  {
+   "id": "code-css",
+   "category": "code",
+   "text": "/* A card with a title, a short text and a button. */\n.card {\n  max-width: 320px;\n  padding: 16px 20px;\n  border: 1px solid #d0d5dd;\n  border-radius: 8px;\n  background: #ffffff;\n}\n\n.card h2 {\n  margin: 0 0 8px;\n  font-size: 1.25rem;\n}\n\n.card p {\n  margin: 0 0 16px;\n  color: #475467;\n  line-height: 1.5;\n}\n\n.card button {\n  padding: 8px 14px;\n  border: none;\n  border-radius: 6px;\n  background: #1570ef;\n  color: #ffffff;\n  cursor: pointer;\n}\n\n.card button:hover {\n  background: #175cd3;\n}"
+  },
+  {
+   "id": "code-rust",
+   "category": "code",
+   "text": "// Counts how many times each word appears in a text, ignoring case.\nuse std::collections::HashMap;\n\nfn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        let key = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();\n        if key.is_empty() {\n            continue;\n        }\n        *counts.entry(key).or_insert(0) += 1;\n    }\n    counts\n}\n\nfn main() {\n    let counts = word_counts(\"The cat saw the other cat.\");\n    let mut pairs: Vec<_> = counts.into_iter().collect();\n    pairs.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));\n    for (word, count) in pairs {\n        println!(\"{word}: {count}\");\n    }\n}"
+  },
+  {
+   "id": "data-json",
+   "category": "structured data",
+   "text": "{\n  \"shop\": \"Corner Bookshop\",\n  \"currency\": \"EUR\",\n  \"orders\": [\n    {\"id\": 1041, \"customer\": \"Hana Kovac\", \"items\": 3, \"total\": 47.80, \"paid\": true},\n    {\"id\": 1042, \"customer\": \"Leo Fontaine\", \"items\": 1, \"total\": 12.50, \"paid\": true},\n    {\"id\": 1043, \"customer\": \"Marta Sorensen\", \"items\": 5, \"total\": 86.25, \"paid\": false},\n    {\"id\": 1044, \"customer\": \"Yusuf Demir\", \"items\": 2, \"total\": 31.00, \"paid\": true}\n  ],\n  \"summary\": {\"orders\": 4, \"paid\": 3, \"total\": 177.55}\n}"
+  },
+  {
+   "id": "data-csv",
+   "category": "structured data",
+   "text": "date,product,quantity,unit_price,total\n2026-05-02,notebook,12,2.40,28.80\n2026-05-02,pencil,40,0.35,14.00\n2026-05-03,stapler,3,7.90,23.70\n2026-05-04,notebook,8,2.40,19.20\n2026-05-04,eraser,25,0.60,15.00\n2026-05-05,folder,30,1.10,33.00\n2026-05-06,pencil,60,0.35,21.00\n2026-05-06,stapler,2,7.90,15.80"
+  },
+  {
+   "id": "data-yaml",
+   "category": "structured data",
+   "text": "# Settings of a small web site.\nsite:\n  title: \"The Allotment Club\"\n  language: en\n  base_url: \"https://example.org\"\nmenu:\n  - label: Home\n    path: /\n  - label: Calendar\n    path: /calendar/\n  - label: Join us\n    path: /join/\nbuild:\n  output: public\n  minify: true\n  drafts: false\ncontact:\n  email: \"hello@example.org\"\n  phone: \"+44 20 7946 0000\""
+  },
+  {
+   "id": "data-markdown",
+   "category": "structured data",
+   "text": "| Room | Floor | Seats | Screen | Booked by |\n|---|---|---|---|---|\n| Birch | 1 | 6 | yes | finance |\n| Cedar | 1 | 12 | yes | the web team |\n| Hazel | 2 | 4 | no | nobody |\n| Maple | 2 | 20 | yes | human resources |\n| Rowan | 3 | 8 | no | purchasing |\n\nRooms with a screen: Birch, Cedar and Maple. The largest room is Maple, with 20 seats."
+  },
+  {
+   "id": "data-xml",
+   "category": "structured data",
+   "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<library>\n  <book id=\"b1\">\n    <title>The Salt Road</title>\n    <author>Ines Carvalho</author>\n    <year>2019</year>\n    <copies>3</copies>\n  </book>\n  <book id=\"b2\">\n    <title>A Winter of Maps</title>\n    <author>Jonas Weber</author>\n    <year>2022</year>\n    <copies>1</copies>\n  </book>\n  <book id=\"b3\">\n    <title>Notes from the Orchard</title>\n    <author>Priya Raman</author>\n    <year>2024</year>\n    <copies>2</copies>\n  </book>\n</library>"
+  },
+  {
+   "id": "data-log",
+   "category": "structured data",
+   "text": "2026-09-14 08:00:01 INFO  service started, version 2.4.1\n2026-09-14 08:00:02 INFO  listening on port 8443\n2026-09-14 08:03:17 INFO  user 1182 signed in\n2026-09-14 08:03:45 WARN  slow query: 2310 ms (orders by customer)\n2026-09-14 08:04:09 INFO  user 1207 signed in\n2026-09-14 08:05:30 ERROR payment gateway timeout after 30 s, attempt 1 of 3\n2026-09-14 08:06:02 ERROR payment gateway timeout after 30 s, attempt 2 of 3\n2026-09-14 08:06:05 INFO  payment gateway answered, attempt 3 of 3\n2026-09-14 08:09:58 INFO  user 1182 signed out"
+  },
+  {
+   "id": "fig-invoice",
+   "category": "amounts and dates",
+   "text": "Facture n° 2026-117 du 9 mars 2026. Client : Menuiserie Calvet. Désignation des prestations : pose de trois étagères en chêne, 3 × 85,00 € = 255,00 € ; fourniture de quincaillerie, 42,50 € ; déplacement, 30,00 €. Total hors taxes : 327,50 €. TVA à 20 % : 65,50 €. Total toutes taxes comprises : 393,00 €. Acompte versé le 20 février 2026 : 100,00 €. Reste à payer : 293,00 €, au plus tard le 8 avril 2026, par virement. Passé ce délai, une pénalité de retard de 1,5 % par mois sera appliquée."
+  },
+  {
+   "id": "fig-schedule",
+   "category": "amounts and dates",
+   "text": "Timetable for the training day, Thursday 15 October. Doors open at 8:30 and coffee is served until 9:00. The first session runs from 9:00 to 10:30, followed by a break of fifteen minutes. The second session starts at 10:45 and ends at 12:15. Lunch is from 12:15 to 13:30 in the canteen on the ground floor. In the afternoon, workshops run in two groups: group A from 13:30 to 15:00 and group B from 15:15 to 16:45. Everybody meets again at 16:45 for questions, and the day ends at 17:30. The last shuttle to the station leaves at 17:45."
+  },
+  {
+   "id": "fig-budget",
+   "category": "amounts and dates",
+   "text": "Budget de la fête de quartier du 21 juin. Recettes prévues : subvention de la mairie, 1 200 € ; vente de boissons, 850 € ; tombola, 400 € ; soit 2 450 € au total. Dépenses prévues : location de la sono, 480 € ; location des tables et des bancs, 310 € ; achat des boissons, 520 € ; assurance, 95 € ; affiches et tracts, 140 € ; cachet du groupe de musique, 600 € ; soit 2 145 € au total. Le solde attendu est donc de 305 €, qui servira à financer la sortie des enfants en septembre."
+  },
+  {
+   "id": "fig-bank",
+   "category": "amounts and dates",
+   "text": "Account statement, 1 to 30 April. Opening balance: 1,482.16. 3 April, rent, minus 640.00, balance 842.16. 7 April, salary, plus 2,150.00, balance 2,992.16. 11 April, electricity, minus 86.40, balance 2,905.76. 15 April, groceries, minus 132.85, balance 2,772.91. 22 April, train ticket, minus 54.00, balance 2,718.91. 28 April, refund from the bookshop, plus 19.90, balance 2,738.81. Closing balance on 30 April: 2,738.81. Total paid out: 913.25. Total received: 2,169.90."
+  },
+  {
+   "id": "fig-planning",
+   "category": "amounts and dates",
+   "text": "Calendrier du chantier de la salle des fêtes. Lundi 2 mars : installation de l'échafaudage. Du 3 au 13 mars : réfection de la toiture, soit neuf jours ouvrés. Lundi 16 mars : passage de l'électricien, deux jours. Du 18 au 27 mars : peinture des murs et des plafonds. Lundi 30 mars : pose du nouveau parquet, quatre jours. Vendredi 3 avril : nettoyage et dernières retouches. La réception des travaux est fixée au mardi 7 avril à 10 h, en présence du maire. L'inauguration aura lieu le samedi 18 avril à 17 h 30."
+  },
+  {
+   "id": "fig-measures",
+   "category": "amounts and dates",
+   "text": "Readings from the weather station for the first week of July. Monday: low 14.2 °C, high 26.8 °C, no rain. Tuesday: low 15.0 °C, high 28.1 °C, no rain. Wednesday: low 17.3 °C, high 31.4 °C, 2 mm of rain in the evening. Thursday: low 16.1 °C, high 24.9 °C, 11 mm of rain. Friday: low 12.8 °C, high 22.5 °C, 4 mm of rain. Saturday: low 11.9 °C, high 23.7 °C, no rain. Sunday: low 13.4 °C, high 25.6 °C, no rain. Warmest day: Wednesday. Coldest night: Saturday. Total rain over the week: 17 mm."
+  },
+  {
+   "id": "lang-german",
+   "category": "other languages",
+   "text": "Sehr geehrte Frau Lindner, vielen Dank für Ihre Anfrage vom 3. März. Gerne bestätigen wir Ihnen, dass der Schulungsraum im zweiten Stock am Donnerstag von neun bis zwölf Uhr für Ihre Gruppe reserviert ist. Der Raum bietet Platz für sechzehn Personen und verfügt über einen Beamer sowie eine Tafel. Kaffee und Wasser stellen wir kostenlos bereit; ein Mittagessen können Sie bis Dienstag bei uns bestellen. Bitte teilen Sie uns mit, ob Sie zusätzliche Tische benötigen. Den Schlüssel erhalten Sie am Empfang gegen Vorlage dieses Schreibens. Mit freundlichen Grüßen, Ihr Team vom Tagungshaus am Fluss"
+  },
+  {
+   "id": "lang-spanish",
+   "category": "other languages",
+   "text": "Cada sábado por la mañana, el mercado de la plaza se llena de gente antes de las nueve. Los primeros en llegar son los vecinos mayores, que conocen a cada vendedor por su nombre y saben qué puesto tiene los mejores tomates. Hacia las diez aparecen las familias con niños, y entonces resulta difícil avanzar entre las cajas de fruta y los carritos. Doña Remedios vende queso de cabra desde hace treinta años en la misma esquina; dice que nunca ha subido los precios sin avisar con un mes de antelación. A la una, cuando el sol aprieta, los puestos empiezan a recogerse y la plaza vuelve a quedar en silencio."
+  },
+  {
+   "id": "lang-italian",
+   "category": "other languages",
+   "text": "Per preparare l'impasto, versate la farina in una ciotola capiente e aggiungete un pizzico di sale. Sciogliete il lievito in un bicchiere di acqua tiepida, poi unitelo alla farina insieme a due cucchiai di olio d'oliva. Lavorate il tutto con le mani per circa dieci minuti, finché l'impasto diventa liscio ed elastico. Copritelo con un panno umido e lasciatelo riposare in un luogo caldo per almeno due ore: deve raddoppiare di volume. Nel frattempo tagliate le verdure a fette sottili e scaldate il forno alla massima temperatura. Stendete l'impasto su una teglia unta, distribuite le verdure e infornate per quindici minuti."
+  },
+  {
+   "id": "lang-portuguese",
+   "category": "other languages",
+   "text": "A biblioteca municipal vai mudar de horário a partir do próximo mês. De segunda a sexta-feira, as portas abrem às nove e meia e fecham às sete da tarde; ao sábado, o serviço funciona apenas de manhã. Os leitores podem levar até cinco livros de cada vez, durante três semanas, e renovar o empréstimo por telefone ou no balcão. Quem devolver os livros com atraso fica impedido de requisitar novos títulos durante o mesmo número de dias. A sala de estudo do primeiro andar continua reservada aos estudantes em época de exames, e o acesso à internet é gratuito para todos os inscritos."
+  },
+  {
+   "id": "lang-dutch",
+   "category": "other languages",
+   "text": "Beste bewoners, volgende week dinsdag wordt het dak van ons gebouw hersteld. De werken beginnen om acht uur 's ochtends en duren naar verwachting drie dagen. In die periode kan de lift niet gebruikt worden tussen negen en vier uur, omdat de aannemer er materiaal mee naar boven brengt. Wij vragen u om uw fiets niet in de gang te laten staan en de ramen aan de straatkant gesloten te houden wanneer er gewerkt wordt. Wie een auto op de binnenplaats heeft, zet die het best maandagavond al op straat. Voor vragen kunt u terecht bij de huisbewaarder op de gelijkvloerse verdieping."
+  },
+  {
+   "id": "lang-russian",
+   "category": "other languages",
+   "text": "Уважаемые коллеги! В пятницу наш отдел переезжает на третий этаж. Просим до четверга собрать личные вещи в коробки и подписать каждую своей фамилией. Компьютеры и мониторы упаковывать не нужно: их перенесут сотрудники технической службы в субботу утром. В понедельник рабочие места будут готовы, но телефоны подключат только во вторник, поэтому срочные вопросы лучше решать по электронной почте. Ключи от новых кабинетов можно получить у секретаря после обеда. Если у вас есть крупная мебель, которую нужно оставить, сообщите об этом заранее. Спасибо за понимание и помощь."
+  }
+ ]
+}

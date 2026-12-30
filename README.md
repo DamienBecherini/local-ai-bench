@@ -29,6 +29,7 @@ material for everybody, so that results from different computers can be compared
 | `speed` | How long you wait, and how fast the model writes, when the context grows | ready |
 | `vision` | Whether the model reads documents right: amounts, dates, names | ready |
 | `office` | Whether it can work as an agent on office files | ready, needs Docker or Podman, or Windows 11 |
+| `fidelity` | How far a compressed file of a model has moved from a more faithful file of the same model | optional, needs a server that gives the probabilities of its words |
 
 - Python and its standard library only: nothing to install for `speed` and `vision`. `office` lets the
   model run commands, so it also needs a sandbox to keep the model in: a container tool, or the
@@ -341,6 +342,58 @@ and a median of 4,484 characters of thinking per task, against 1,326 at `low`
 ([the result](results/reference/more/office-medium.json)). Two results compare only at the same level,
 and with a look at what was really thought.
 
+### fidelity
+
+Optional. A local model is usually run from a compressed file (4, 3, 2 bits per weight...). This trial
+says how far such a file has moved from a more faithful file of the same model, without giving it any
+task: at 200 places in invented texts, does it still find the same words likely?
+
+Forty short invented texts in six families (French, English, code, structured data, amounts and
+dates, other languages), each cut at five places: they are in
+[data/fidelity/mix-1/texts.json](data/fidelity/mix-1/texts.json). The model is asked to continue the
+text, without thinking. The bench asks for one token only, and keeps the 20 the model found most
+likely at that place, with their probabilities. Two hundred very short questions.
+
+It needs a server that gives these probabilities: the fields `logprobs` and `top_logprobs` of the
+OpenAI chat API. When a server does not give them, the bench says so and saves nothing: what could
+not be measured is never shown as a zero.
+
+Two runs, one per file:
+
+```powershell
+# 1. the most faithful file you can run: it becomes the reference
+python bench.py fidelity --url http://127.0.0.1:8080 --engine "my engine, 4 bits"
+# 2. the file to look at, compared with the result of the first run
+python bench.py fidelity --url http://127.0.0.1:8080 --engine "my engine, 2 bits" --reference my-results\fidelity-20261230-1105.json
+```
+
+The first run only records. The second one says:
+
+- **Same first word**: at how many of the 200 positions the likeliest word is the same as in the
+  reference.
+- **Divergence** (Kullback-Leibler, in nats): how far the probabilities are from those of the
+  reference; 0 when they are the same. Each run only knows 20 words per position, so the divergence
+  is counted on the words both lists hold, plus one box for everything else. Grouping words can only
+  hide a difference: the number shown is a lower bound of the real divergence. Next to it, the share
+  of the probability that was compared: when it is low, the two lists have little in common and the
+  divergence says little.
+- **A margin**: the mean computed again a thousand times on texts drawn at random among the forty,
+  and the two values between which it stays 95 times out of 100. Whole texts are drawn, because the
+  five positions of one text are not five independent measures.
+- **The detail per family of texts**: a file can keep its French and lose its figures.
+
+How to read it:
+
+- It is an indicator of damage, not a grade and not a ranking. A file can be far from its reference
+  and still do your work well, and the reverse: `vision` and `office` say what a file can do.
+- There is no threshold here. I have not measured enough files yet to say from which value the
+  damage shows in real work, so the bench gives numbers and no verdict.
+- Run the reference against itself first (the same file twice, the second time with `--reference`):
+  what you get is the noise of your engine, and a difference smaller than that means nothing.
+- It compares two files of the same model, cut into the same tokens. The reference does not have to
+  be the original model: it is the most faithful file you can run.
+- The repository holds no reference run for this trial: the comparison is with your own file.
+
 ## The report to publish
 
 ```powershell
@@ -369,6 +422,8 @@ the file name is kept). What you type in `--engine` and `--note` is written as y
 result also holds the answers of the model, about the invented documents only; the speed result holds
 no answer. The office result holds scores only: for each task the criteria, passed or not, the time,
 the number of turns, of tool calls, of tokens and of characters of thinking; nothing the model wrote.
+The fidelity result holds, for each position, the 20 words the model found most likely to continue an
+invented text, and their probabilities.
 
 ## Settings
 
@@ -385,6 +440,7 @@ the number of turns, of tool calls, of tokens and of characters of thinking; not
 | `--steps`, `--pause` | speed: context sizes in tokens, and seconds of rest between two sizes |
 | `--thinking`, `--runs`, `--only` | vision: thinking levels, number of runs, documents to show |
 | `--thinking`, `--runs`, `--only`, `--seconds`, `--traces` | office: thinking level, number of runs, tasks to play, seconds allowed per task, folder where what the agent did is kept |
+| `--reference` | fidelity: the `.json` result of an earlier run, with which this one is compared |
 
 Everything can also be written in a file: copy [bench.example.toml](bench.example.toml) to
 `bench.toml` and keep what you change.
@@ -419,7 +475,7 @@ Ports and adapters. The trials only know four roles, and never a product:
   chat API. Another way of talking to a model is one file in `localbench/candidates/`, named in the
   settings;
 - the **judge**: a model that grades what a program cannot check. Optional, and used by no trial yet:
-  the three trials are checked by program only. Every result says who graded it, because two grades
+  the trials are checked by program only. Every result says who graded it, because two grades
   given by different judges cannot be compared;
 - the **agent tool**: what makes the model work on files, for the `office` trial. One adapter today,
   OpenCode;
@@ -485,6 +541,19 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   their checks are public: a model trained on this repository could know the expected values. The
   numbers of turns, of tool calls and of tokens are what the agent tool says of itself; the time and
   the characters of thinking are counted by the bench, outside the sandbox.
+- `fidelity` looks at the first word only, at 200 positions of short texts: it says nothing of a long
+  answer, of a reasoning or of the use of a tool. Its divergence is a lower bound, counted on 20 words
+  per position. A chat model is asked to continue a text, which is not what it does all day. Another
+  server may round its probabilities, or give them after its own sampling settings: compare two runs
+  made with the same engine.
+- `fidelity` against a model served by somebody else: I tried it on 30 December 2026 with
+  Qwen4-35B-A3B through OpenRouter, one provider, in full precision (200 positions in 1 min 40 s). The
+  same model compared with itself five minutes later: same first word at 195 positions of 200, and a
+  divergence of 0.047 nat, where 0 was expected. At 170 positions the two runs were identical; at the
+  thirty others they were far apart, as if two different installations answered behind the same name.
+  A remote model is therefore a noisy reference: measure that noise first, and trust two runs made on
+  your own computer more. Some providers also give 5 words per position and not 20: the bench stops
+  there, it does not compare lists of different sizes.
 - What else runs on the computer changes the result: say it with `--note`.
 - A computer that goes to sleep during a trial freezes it: on my laptop, left alone, eleven minutes
   went by that way between two tasks. The bench therefore asks the system to stay awake, screen
@@ -502,7 +571,7 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 python -m unittest
 ```
 
-More than 180 tests, against a fake server, a fake sandbox and a fake agent tool: no model, no graphics
+More than 200 tests, against a fake server, a fake sandbox and a fake agent tool: no model, no graphics
 card and no container needed. Those of the Windows sandbox start real programs in it once it is built,
 and are skipped until then. One of them compares what the speed trial sends with values frozen from
 version 0.1.0, which made the reference run. The tests of the real container are skipped unless you

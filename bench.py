@@ -3,6 +3,8 @@
 
     python bench.py speed                      # speed when the context grows
     python bench.py vision                     # reading documents (images)
+    python bench.py office                     # office tasks through an agent tool, in a sandbox
+    python bench.py fidelity                   # how far a compressed file is from a more faithful one
     python bench.py report                     # one page to publish, from your results
     python bench.py machine                    # what the bench reads on this computer
     python bench.py speed --url http://127.0.0.1:8080 --engine "llama.cpp b6123, context 65536"

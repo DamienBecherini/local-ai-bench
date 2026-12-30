@@ -77,3 +77,7 @@ runs = 1                     # how many times each task is given
 only = []                    # names of the tasks to give; empty: all
 seconds = 420                # time limit of one task
 traces = ""                  # a folder where what the agent tool printed is kept, one file per task; empty: not kept
+
+[fidelity]
+data = "mix-1"               # the set of texts: data/fidelity/mix-1
+reference = ""               # the .json result of an earlier run of this trial, to compare this one with; empty: nothing is compared

@@ -34,6 +34,7 @@ localbench/
   trials/speed.py            une épreuve : ce qui est envoyé, ce qui est mesuré, comment c'est dit
   trials/vision.py
   trials/office.py
+  trials/fidelity.py
   tasks/fr_1.py              à quoi ressemble un bon résultat pour chaque tâche du jeu fr-1
   tasks/drive_browser.py     copié dans un bac à sable : ouvre une page écrite par un modèle et joue un scénario
   checks.py                  vérifications par programme : montant, date, heure, texte…
@@ -46,6 +47,7 @@ localbench/
   lang/en.json, fr.json      les messages
 data/vision/fr-1/            documents et valeurs attendues de l'épreuve de vision
 data/office/fr-1/            demandes et fichiers de départ de l'épreuve de bureau
+data/fidelity/mix-1/         textes de l'épreuve de fidélité
 sandbox/Dockerfile           l'image du bac à sable, à construire sur votre ordinateur
 results/reference/           les mesures de référence affichées à côté des vôtres dans le rapport
 tests/
@@ -61,7 +63,9 @@ clé qui va voyager en clair) et `stream(request)`, qui rend la réponse morceau
 L'adaptateur ne chronomètre rien : c'est `timing.py` qui le fait, pour que tous les moteurs soient
 mesurés de la même façon. `forward(...)` transmet une question écrite par un outil d'agent, et y
 ajoute ce qui doit rester hors du bac à sable : la clé, et la façon de dire à ce serveur de réfléchir ;
-`thought()` dit combien de réflexion les réponses transmises ont portée.
+`thought()` dit combien de réflexion les réponses transmises ont portée. `next_word(request, most)`
+donne ce que le modèle trouve le plus probable comme premier mot de sa réponse, avec les
+probabilités, pour l'épreuve de fidélité ; une liste vide quand le serveur ne le dit pas.
 
 **Bac à sable** (`Sandbox`) : l'endroit où un modèle qui agit a le droit de travailler. `open()` donne
 un dossier de travail neuf et vide ; les fichiers y sont copiés puis relus en mémoire, une commande
@@ -74,8 +78,8 @@ model, seconds)` tape une demande à l'outil dans un bac à sable et rend son de
 de fois où il a interrogé le modèle, et s'il a fini à temps.
 
 **Juge** (`Judge`) : un modèle qui note ce qu'un programme ne peut pas vérifier. Le port est écrit,
-aucun adaptateur encore, et aucune épreuve ne s'en sert : tout ce que donnent `speed`, `vision` et
-`office` est vérifié par programme, ce qui est gratuit, reproductible et comparable d'une personne à l'autre.
+aucun adaptateur encore, et aucune épreuve ne s'en sert : tout ce que donnent les épreuves est vérifié
+ou calculé par programme, ce qui est gratuit, reproductible et comparable d'une personne à l'autre.
 Quand une épreuve aura besoin d'un juge, le résultat dira lequel a noté, dans son champ `judge` :
 deux notes de juges différents ne se comparent pas.
 
@@ -131,8 +135,8 @@ demandes et les fichiers de départ, `localbench/tasks/<jeu>.py` dit à quoi res
    réflexion, et les comptes de jetons quand l'outil les donne.
 3. Utilisez-le : `adapter = "<nom>"` dans `bench.toml`.
 
-[candidates/openai.py](../../localbench/candidates/openai.py) fait moins de deux cents lignes et
-peut servir de modèle. Un bac à sable ou un outil d'agent s'ajoute de la même façon : un fichier dans
+[candidates/openai.py](../../localbench/candidates/openai.py) fait moins de deux cent cinquante lignes
+et peut servir de modèle. Un bac à sable ou un outil d'agent s'ajoute de la même façon : un fichier dans
 `localbench/sandboxes/` ou `localbench/agents/`, nommé dans la table `[sandbox]` ou `[agent]`.
 
 ## Ajouter une épreuve

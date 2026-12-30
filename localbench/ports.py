@@ -79,6 +79,11 @@ class Candidate(Protocol):
     def stream(self, request: Request) -> Iterator[Chunk]:
         """Sends the question and yields the answer piece by piece. Raises Refused or OSError."""
 
+    def next_word(self, request: Request, most: int) -> list[tuple[str, float]]:
+        """What the model finds most likely as the first word of its answer (a token: a word or a piece of one):
+        at most `most` of them, each with the natural logarithm of its probability, the likeliest first. An empty
+        list when the server does not tell: what cannot be measured is not a zero. Raises Refused or OSError."""
+
 
 class Workspace(Protocol):
     """One sandbox, opened for one task: a work folder that an agent tool may change, and nothing else."""
@@ -146,8 +151,8 @@ class AgentTool(Protocol):
 
 
 class Judge(Protocol):
-    """A model that grades what a program cannot check. Optional, and used by no trial yet: speed, vision
-    and office are checked by program only. Two grades given by different judges cannot be compared, so
+    """A model that grades what a program cannot check. Optional, and used by no trial yet: the trials
+    are checked by program only. Two grades given by different judges cannot be compared, so
     describe() is written into every result a judge has graded."""
 
     def describe(self) -> dict:

@@ -211,6 +211,26 @@ class OpenAICompatible:
             except http.client.HTTPException as error:
                 raise OSError(f"the answer was cut ({error!r})") from None
 
+    def next_word(self, request: Request, most: int) -> list[tuple[str, float]]:
+        """The same question without streaming, with the fields `logprobs` and `top_logprobs` of the OpenAI chat
+        API: the answer then lists, for its first token, the likeliest ones and their probabilities. A server
+        that does not know these fields answers without them: nothing is returned."""
+        body = {**self.body(request), "stream": False, "logprobs": True, "top_logprobs": most}
+        del body["stream_options"]  # some servers refuse it in a question that is not streamed
+        with self.open("/v1/chat/completions", body) as answer:
+            try:
+                reply = json.load(answer)
+            except http.client.HTTPException as error:
+                raise OSError(f"the answer was cut ({error!r})") from None
+        if isinstance(reply, dict) and reply.get("error"):
+            error = reply["error"] if isinstance(reply["error"], dict) else {"message": reply["error"]}
+            raise Refused(error.get("code") if isinstance(error.get("code"), int) else 500, str(error.get("message") or error))
+        try:
+            first = reply["choices"][0]["logprobs"]["content"][0]
+            return [(str(item["token"]), float(item["logprob"])) for item in (first.get("top_logprobs") or [first])[:most]]
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+            return []
+
 
 def create(settings: dict) -> OpenAICompatible:
     return OpenAICompatible(settings)

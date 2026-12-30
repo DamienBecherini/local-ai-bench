@@ -32,6 +32,7 @@ localbench/
   trials/speed.py            a trial: what is sent, what is measured, how it is told
   trials/vision.py
   trials/office.py
+  trials/fidelity.py
   tasks/fr_1.py              what a right result looks like for each task of the set fr-1
   tasks/drive_browser.py     copied into a sandbox: opens a page written by a model and plays a scenario
   checks.py                  checks by program: amount, date, time, text...
@@ -44,6 +45,7 @@ localbench/
   lang/en.json, fr.json      the messages
 data/vision/fr-1/            documents and expected values of the vision trial
 data/office/fr-1/            requests and start files of the office trial
+data/fidelity/mix-1/         texts of the fidelity trial
 sandbox/Dockerfile           the image of the sandbox, to build on your computer
 results/reference/           the reference runs shown next to yours in the report
 tests/
@@ -57,6 +59,8 @@ unencrypted) and `stream(request)`, which yields the answer piece by piece. The 
 anything: `timing.py` does, so that every engine is measured the same way. `forward(...)` passes on a
 question written by an agent tool, and adds what must stay outside the sandbox: the key, and the way
 this server is told to think; `thought()` says how much thinking the answers passed on have carried.
+`next_word(request, most)` gives what the model finds most likely as the first word of its answer,
+with the probabilities, for the fidelity trial; an empty list when the server does not tell.
 
 **Sandbox**: where a model that acts is allowed to work. `open()` gives a new, empty work folder;
 files are copied in and read back in memory, a command runs with a time limit, and `door(answer)`
@@ -69,7 +73,7 @@ inside a sandbox and returns its last message, how many times it asked the model
 in time.
 
 **Judge**: a model that grades what a program cannot check. The port is written, no adapter yet, and
-no trial uses it: everything `speed`, `vision` and `office` report is checked by program, which is free,
+no trial uses it: everything the trials report is checked or computed by program, which is free,
 reproducible and comparable from one person to the next. When a trial needs a judge, the result will
 say which one graded, in its `judge` field: two grades given by different judges cannot be compared.
 
@@ -122,8 +126,8 @@ A task set is data plus checks: `data/office/<set>/tasks.json` holds the request
    the token counts when the tool gives them.
 3. Use it: `adapter = "<name>"` in `bench.toml`.
 
-[candidates/openai.py](../localbench/candidates/openai.py) is under two hundred lines and can serve as
-a model. A sandbox or an agent tool is added the same way: one file in `localbench/sandboxes/` or
+[candidates/openai.py](../localbench/candidates/openai.py) is under two hundred and fifty lines and can serve
+as a model. A sandbox or an agent tool is added the same way: one file in `localbench/sandboxes/` or
 `localbench/agents/`, named in the `[sandbox]` or `[agent]` table.
 
 ## Add a trial

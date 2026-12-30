@@ -30,6 +30,7 @@ différents se comparent.
 | `speed` | Combien vous attendez, et à quelle vitesse le modèle écrit, quand le contexte grandit | prête |
 | `vision` | Si le modèle lit juste les documents : montants, dates, noms | prête |
 | `office` | S'il sait travailler comme agent sur des fichiers de bureau | prête, demande Docker ou Podman, ou Windows 11 |
+| `fidelity` | De combien un fichier compressé d'un modèle s'est éloigné d'un fichier plus fidèle du même modèle | facultative, demande un serveur qui donne les probabilités de ses mots |
 
 - Python et sa bibliothèque standard seulement : rien à installer en plus pour `speed` et `vision`.
   Dans `office`, le modèle lance des commandes : il faut en plus un bac à sable pour l'y garder, un
@@ -364,6 +365,62 @@ chaque tâche donnée une fois : 23 réussies sur 24, médiane 35,9 s par tâche
 ([le résultat](results/reference/more/office-medium.json)). Deux résultats ne se comparent qu'au même
 niveau, et en regardant ce qui a vraiment été réfléchi.
 
+### fidelity (fidélité)
+
+Facultative. Un modèle local tourne presque toujours depuis un fichier compressé (4, 3, 2 bits par
+poids…). Cette épreuve dit de combien un tel fichier s'est éloigné d'un fichier plus fidèle du même
+modèle, sans lui donner de tâche : à 200 endroits de textes inventés, trouve-t-il encore les mêmes
+mots probables ?
+
+Quarante textes courts inventés, en six familles (français, anglais, code, données structurées,
+montants et dates, autres langues), chacun coupé à cinq endroits : ils sont dans
+[data/fidelity/mix-1/texts.json](data/fidelity/mix-1/texts.json). Le modèle doit continuer le texte,
+sans réflexion. Le banc ne demande qu'un seul jeton, et garde les 20 que le modèle trouvait les plus
+probables à cet endroit, avec leurs probabilités. Deux cents questions très courtes.
+
+Il faut un serveur qui donne ces probabilités : les champs `logprobs` et `top_logprobs` de l'API de
+chat d'OpenAI. Quand un serveur ne les donne pas, le banc le dit et n'enregistre rien : ce qui n'a pas
+pu être mesuré n'est jamais affiché comme un zéro.
+
+Deux passages, un par fichier :
+
+```powershell
+# 1. le fichier le plus fidèle que vous pouvez faire tourner : il devient la référence
+python bench.py fidelity --url http://127.0.0.1:8080 --engine "mon moteur, 4 bits"
+# 2. le fichier à examiner, comparé au résultat du premier passage
+python bench.py fidelity --url http://127.0.0.1:8080 --engine "mon moteur, 2 bits" --reference my-results\fidelity-20261230-1105.json
+```
+
+Le premier passage ne fait qu'enregistrer. Le second dit :
+
+- **Même premier mot** : à combien des 200 positions le mot le plus probable est le même que dans la
+  référence.
+- **Écart** (Kullback-Leibler, en nats) : de combien les probabilités s'éloignent de celles de la
+  référence ; 0 quand elles sont les mêmes. Chaque passage ne connaît que 20 mots par position, donc
+  l'écart est compté sur les mots que les deux listes contiennent, plus une case pour tout le reste.
+  Regrouper des mots ne peut que cacher une différence : le nombre affiché est un minorant du vrai
+  écart. À côté, la part de la probabilité qui a été comparée : quand elle est basse, les deux listes
+  ont peu en commun et l'écart dit peu.
+- **Une marge** : la moyenne recalculée mille fois sur des textes tirés au sort parmi les quarante,
+  et les deux valeurs entre lesquelles elle reste 95 fois sur 100. Ce sont des textes entiers qui sont
+  tirés, parce que les cinq positions d'un texte ne sont pas cinq mesures indépendantes.
+- **Le détail par famille de textes** : un fichier peut garder son français et perdre ses chiffres.
+
+Comment le lire :
+
+- C'est un indicateur de dégât, ni une note ni un classement. Un fichier peut être loin de sa
+  référence et bien faire votre travail, et l'inverse : ce sont `vision` et `office` qui disent ce
+  qu'un fichier sait faire.
+- Il n'y a pas de seuil ici. Je n'ai pas encore mesuré assez de fichiers pour dire à partir de quelle
+  valeur le dégât se voit dans un vrai travail : le banc donne des nombres et pas de verdict.
+- Comparez d'abord la référence à elle-même (le même fichier deux fois, la seconde avec
+  `--reference`) : ce que vous obtenez est le bruit de votre moteur, et une différence plus petite ne
+  veut rien dire.
+- Il compare deux fichiers du même modèle, découpés en mêmes jetons. La référence n'a pas à être le
+  modèle d'origine : c'est le fichier le plus fidèle que vous pouvez faire tourner.
+- Le dépôt ne contient aucune mesure de référence pour cette épreuve : la comparaison se fait avec
+  votre propre fichier.
+
 ## Le rapport à publier
 
 ```powershell
@@ -393,7 +450,8 @@ vous tapez dans `--engine` et `--note` est écrit tel quel. Le résultat de visi
 réponses du modèle, sur les documents inventés seulement ; le résultat de vitesse ne contient aucune
 réponse. Le résultat d'office ne contient que des scores : pour chaque tâche les critères, passés ou
 non, la durée, le nombre de tours, d'appels d'outils, de jetons et de caractères de réflexion ; rien
-de ce que le modèle a écrit.
+de ce que le modèle a écrit. Le résultat de fidélité contient, pour chaque position, les 20 mots que
+le modèle trouvait les plus probables pour continuer un texte inventé, et leurs probabilités.
 
 ## Réglages
 
@@ -410,6 +468,7 @@ de ce que le modèle a écrit.
 | `--steps`, `--pause` | speed : tailles de contexte en jetons, et secondes de repos entre deux tailles |
 | `--thinking`, `--runs`, `--only` | vision : niveaux de réflexion, nombre de passages, documents à montrer |
 | `--thinking`, `--runs`, `--only`, `--seconds`, `--traces` | office : niveau de réflexion, nombre de passages, tâches à jouer, secondes accordées par tâche, dossier où garder ce que l'agent a fait |
+| `--reference` | fidelity : le résultat `.json` d'un passage antérieur, auquel celui-ci est comparé |
 
 Tout peut aussi s'écrire dans un fichier : copiez [bench.example.toml](bench.example.toml) en
 `bench.toml` et gardez ce que vous changez.
@@ -445,7 +504,7 @@ En ports et adaptateurs. Les épreuves ne connaissent que quatre rôles, et jama
   parle l'API de chat d'OpenAI. Une autre façon de parler à un modèle, c'est un fichier dans
   `localbench/candidates/`, nommé dans les réglages ;
 - le **juge** : un modèle qui note ce qu'un programme ne peut pas vérifier. Facultatif, et utilisé
-  par aucune épreuve pour l'instant : les trois épreuves sont vérifiées par programme seulement.
+  par aucune épreuve pour l'instant : les épreuves sont vérifiées par programme seulement.
   Chaque résultat dit qui l'a noté, parce que deux notes de juges différents ne se comparent pas ;
 - l'**outil d'agent** : ce qui fait travailler le modèle sur des fichiers, pour l'épreuve `office`.
   Un adaptateur aujourd'hui, OpenCode ;
@@ -520,6 +579,20 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   valeurs attendues. Les nombres de tours, d'appels d'outils et de jetons sont ce que l'outil d'agent
   dit de lui-même ; la durée et les caractères de réflexion sont comptés par le banc, hors du bac à
   sable.
+- `fidelity` ne regarde que le premier mot, à 200 positions de textes courts : elle ne dit rien d'une
+  longue réponse, d'un raisonnement ni de l'usage d'un outil. Son écart est un minorant, compté sur
+  20 mots par position. On demande à un modèle de conversation de continuer un texte, ce qui n'est pas
+  son travail de tous les jours. Un autre serveur peut arrondir ses probabilités, ou les donner après
+  ses propres réglages de tirage : comparez deux passages faits avec le même moteur.
+- `fidelity` face à un modèle servi par quelqu'un d'autre : je l'ai essayée le 30 décembre 2026 avec
+  Qwen4-35B-A3B par OpenRouter, un seul fournisseur, en pleine précision (200 positions en 1 min 40 s).
+  Le même modèle comparé à lui-même cinq minutes plus tard : même premier mot à 195 positions sur 200,
+  et un écart de 0,047 nat, là où on attendait 0. À 170 positions les deux passages étaient identiques ;
+  aux trente autres ils étaient loin l'un de l'autre, comme si deux installations différentes
+  répondaient sous le même nom. Un modèle distant est donc une référence bruitée : mesurez d'abord ce
+  bruit, et fiez-vous davantage à deux passages faits sur votre propre ordinateur. Certains
+  fournisseurs donnent aussi 5 mots par position et non 20 : le banc s'arrête là, il ne compare pas
+  des listes de tailles différentes.
 - Ce qui tourne à côté sur l'ordinateur change le résultat : dites-le avec `--note`.
 - Un ordinateur qui se met en veille pendant une épreuve la fige : sur mon portable, laissé seul,
   onze minutes sont passées ainsi entre deux tâches. Le banc demande donc au système de rester
@@ -538,7 +611,7 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 python -m unittest
 ```
 
-Plus de 180 tests, contre un faux serveur, un faux bac à sable et un faux outil d'agent : ni modèle,
+Plus de 200 tests, contre un faux serveur, un faux bac à sable et un faux outil d'agent : ni modèle,
 ni carte graphique, ni conteneur. Ceux du bac à sable de Windows y lancent de vrais programmes une fois
 qu'il est construit, et sont sautés d'ici là. L'un d'eux compare ce qu'envoie l'épreuve de vitesse à des valeurs
 figées depuis la version 0.1.0, celle de la mesure de référence. Les tests du vrai conteneur sont

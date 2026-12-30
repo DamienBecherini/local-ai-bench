@@ -551,9 +551,18 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   same model compared with itself five minutes later: same first word at 195 positions of 200, and a
   divergence of 0.047 nat, where 0 was expected. At 170 positions the two runs were identical; at the
   thirty others they were far apart, as if two different installations answered behind the same name.
-  A remote model is therefore a noisy reference: measure that noise first, and trust two runs made on
-  your own computer more. Some providers also give 5 words per position and not 20: the bench stops
-  there, it does not compare lists of different sizes.
+  A remote model is therefore a noisy reference: measure that noise first. Some providers also give
+  5 words per position and not 20: the bench stops there, it does not compare lists of different
+  sizes.
+- `fidelity` on my own computer is noisy too: the same day, with basalt 0.12.0 and the 4-bit file of
+  the same model, the same file measured twice in a row on the same loaded server (200 positions in
+  about a minute): same first word at 161 positions of 200, and a divergence of 0.353 nat (0.26 to
+  0.45), where 0 was expected; no position gave the same list twice. That is more than between the
+  two remote runs above. I did not look for the cause; this engine keeps a part of the model on the
+  card, a part in memory and a part on the disk, and moves it as it runs. So measure a file against
+  itself before anything else: a difference between two files that is not clearly above that noise
+  says nothing. I did not compare two different files on a local engine, and I tried no other local
+  engine.
 - What else runs on the computer changes the result: say it with `--note`.
 - A computer that goes to sleep during a trial freezes it: on my laptop, left alone, eleven minutes
   went by that way between two tasks. The bench therefore asks the system to stay awake, screen

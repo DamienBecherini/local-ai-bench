@@ -590,9 +590,18 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   et un écart de 0,047 nat, là où on attendait 0. À 170 positions les deux passages étaient identiques ;
   aux trente autres ils étaient loin l'un de l'autre, comme si deux installations différentes
   répondaient sous le même nom. Un modèle distant est donc une référence bruitée : mesurez d'abord ce
-  bruit, et fiez-vous davantage à deux passages faits sur votre propre ordinateur. Certains
-  fournisseurs donnent aussi 5 mots par position et non 20 : le banc s'arrête là, il ne compare pas
-  des listes de tailles différentes.
+  bruit. Certains fournisseurs donnent aussi 5 mots par position et non 20 : le banc s'arrête là, il
+  ne compare pas des listes de tailles différentes.
+- `fidelity` sur mon propre ordinateur est bruitée aussi : le même jour, avec basalt 0.12.0 et le
+  fichier 4 bits du même modèle, le même fichier mesuré deux fois de suite sur le même serveur resté
+  chargé (200 positions en une minute environ) : même premier mot à 161 positions sur 200, et un
+  écart de 0,353 nat (0,26 à 0,45), là où on attendait 0 ; aucune position n'a donné deux fois la
+  même liste. C'est plus qu'entre les deux passages distants ci-dessus. Je n'en ai pas cherché la
+  cause ; ce moteur garde une partie du modèle sur la carte, une partie en mémoire et une partie sur
+  le disque, et la déplace en tournant. Mesurez donc un fichier contre lui-même avant toute chose :
+  une différence entre deux fichiers qui n'est pas nettement au-dessus de ce bruit ne dit rien. Je
+  n'ai pas comparé deux fichiers différents sur un moteur local, et je n'ai essayé aucun autre
+  moteur local.
 - Ce qui tourne à côté sur l'ordinateur change le résultat : dites-le avec `--note`.
 - Un ordinateur qui se met en veille pendant une épreuve la fige : sur mon portable, laissé seul,
   onze minutes sont passées ainsi entre deux tâches. Le banc demande donc au système de rester

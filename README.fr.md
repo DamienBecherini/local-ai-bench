@@ -497,8 +497,8 @@ banc affiche le fichier qu'il a lu et ce que ce fichier règle parmi ces points.
 
 **Un moteur qui coupe la réflexion autrement.** Une épreuve demande un niveau de réflexion par son
 nom ; la table `[candidate.thinking]` dit quels champs ce niveau ajoute à la requête. Les valeurs par
-défaut sont celles que j'ai essayées, avec PolyStrata seulement (`high` : sur une étape d'une tâche,
-pas dans une épreuve entière). Si votre moteur les ignore, « sans
+défaut sont celles que j'ai essayées, avec PolyStrata et basalt (`high` : avec PolyStrata
+seulement, sur une étape d'une tâche, pas dans une épreuve entière). Si votre moteur les ignore, « sans
 réflexion » et « réflexion courte » donnent à peu près les mêmes durées : regardez-le avant de
 comparer. Un autre moteur, c'est quelques lignes de réglages, pas un changement dans le code :
 
@@ -527,7 +527,7 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
 
 ## Limites
 
-- Je l'ai essayé avec un seul moteur, PolyStrata, et un seul modèle. `speed` et `vision` ont aussi
+- Je l'ai essayé avec deux moteurs, PolyStrata et basalt, et un seul modèle. `speed` et `vision` ont aussi
   tourné une fois sur llama.cpp (version b12167), avec un petit modèle de vision qui ne réfléchit
   pas : les niveaux de réflexion n'y ont pas été essayés. Tout autre serveur qui parle l'API de chat
   d'OpenAI en flux devrait convenir (Ollama, LM Studio…), mais je ne les ai pas essayés :
@@ -607,9 +607,11 @@ Le détail, et comment ajouter un adaptateur ou une épreuve :
   fichier 4 bits du même modèle, le même fichier mesuré deux fois de suite sur le même serveur resté
   chargé (200 positions en une minute environ) : même premier mot à 161 positions sur 200, et un
   écart de 0,353 nat (0,26 à 0,45), là où on attendait 0 ; aucune position n'a donné deux fois la
-  même liste. C'est plus qu'entre les deux passages distants ci-dessus. Je n'en ai pas cherché la
-  cause ; ce moteur garde une partie du modèle sur la carte, une partie en mémoire et une partie sur
-  le disque, et la déplace en tournant. Mesurez donc un fichier contre lui-même avant toute chose :
+  même liste. C'est plus qu'entre les deux passages distants ci-dessus. La documentation de
+  basalt donne une cause : ce moteur garde une partie du modèle sur la carte, une partie en mémoire et
+  une partie sur le disque, la déplace en tournant, et l'arrondi des calculs change avec elle. Son
+  réglage `adapt-every 0` arrête ces déplacements ; je ne l'ai pas encore essayé avec cette épreuve.
+  Mesurez donc un fichier contre lui-même avant toute chose :
   une différence entre deux fichiers qui n'est pas nettement au-dessus de ce bruit ne dit rien. Je
   n'ai pas comparé deux fichiers différents sur un moteur local, et je n'ai essayé aucun autre
   moteur local.

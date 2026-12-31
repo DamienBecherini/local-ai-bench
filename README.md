@@ -469,9 +469,9 @@ file sets among these.
 
 **An engine that switches thinking another way.** A trial asks for a thinking level by its name; the
 `[candidate.thinking]` table says which fields that level adds to the request. The defaults are the
-ones I tried, with PolyStrata only (`high`: on one step of a task, not in a whole trial). If your engine ignores them, "without thinking" and "short
-thinking" give about the same times: look at it before comparing. Another
-engine is a few lines of settings, not a change in the code:
+ones I tried, with PolyStrata and basalt (`high`: with PolyStrata only, on one step of a task, not in a
+whole trial). If your engine ignores them, "without thinking" and "short thinking" give about the same
+times: look at it before comparing. Another engine is a few lines of settings, not a change in the code:
 
 ```toml
 [candidate.thinking]
@@ -497,7 +497,7 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
 
 ## Limits
 
-- I tested it with one engine, PolyStrata, and one model. `speed` and `vision` also ran once on
+- I tested it with two engines, PolyStrata and basalt, and one model. `speed` and `vision` also ran once on
   llama.cpp (build b12167), with a small vision model that does not think: the thinking levels were
   not tried there. Any other server with a streaming OpenAI chat API should work (Ollama, LM
   Studio...), but I have not tried them: tell me.
@@ -569,8 +569,10 @@ Details, and how to add an adapter or a trial: [docs/architecture.md](docs/archi
   the same model, the same file measured twice in a row on the same loaded server (200 positions in
   about a minute): same first word at 161 positions of 200, and a divergence of 0.353 nat (0.26 to
   0.45), where 0 was expected; no position gave the same list twice. That is more than between the
-  two remote runs above. I did not look for the cause; this engine keeps a part of the model on the
-  card, a part in memory and a part on the disk, and moves it as it runs. So measure a file against
+  two remote runs above. The documentation of basalt gives a cause: this engine keeps a part of
+  the model on the card, a part in memory and a part on the disk, moves it as it runs, and the rounding
+  changes with it. Its setting `adapt-every 0` stops these moves; I have not tried it with this trial
+  yet. So measure a file against
   itself before anything else: a difference between two files that is not clearly above that noise
   says nothing. I did not compare two different files on a local engine, and I tried no other local
   engine.

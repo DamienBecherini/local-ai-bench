@@ -2,5 +2,5 @@
 
 Standard library only. The map of the code is in docs/architecture.md.
 """
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 NAME = "local-ai-bench"

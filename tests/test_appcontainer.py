@@ -183,7 +183,6 @@ class ElsewhereThanWindows(unittest.TestCase):
         self.assertIn("docker", str(refused.exception))
 
 
-@unittest.skipUnless(BUILT, "Windows, and the sandbox built: python -m localbench.sandboxes.appcontainer")
 class StoppingAProgram(unittest.TestCase):
     """What replaces the taskkill of Windows in the sandbox (localbench/sandboxes/taskkill.py)."""
 
@@ -217,6 +216,7 @@ class StoppingAProgram(unittest.TestCase):
             self.assertEqual(taskkill.main(["/F", "/IM", "no-program-has-this-name.exe"]), 128)
 
 
+@unittest.skipUnless(BUILT, "Windows, and the sandbox built: python -m localbench.sandboxes.appcontainer")
 class ARealWindowsSandbox(ServerTest):
     PROBE = ("import os, socket, sys, urllib.request\n"
              "direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))\n"
